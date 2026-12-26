@@ -1,104 +1,97 @@
-# reel-studio
+# Reel Studio
 
-Make short, on-brand motion-graphics videos (Instagram reels, feed posts, website loops) from a plain-English idea.
+Make many kinds of video from a plain-English idea: true stories with moving characters, explainers, map videos and brand ads. Free, local, and built to be driven by [Claude Code](https://claude.com/claude-code) or by hand.
 
-You describe the video. reel-studio asks the few questions it needs, writes a beat sheet for you to approve, builds the video as HTML + GSAP, checks it, and renders an MP4.
+You describe the video. Reel Studio asks the few questions it needs, tests the idea, makes the voice first, builds the picture to fit it, checks the result by measuring it, and renders an MP4.
 
-It is a layer on top of [HyperFrames](https://www.npmjs.com/package/hyperframes), which does the actual rendering (HTML in headless Chrome, encoded with FFmpeg). reel-studio adds:
+## Four choices per video
 
-- **Brand packs**: one `brand.yaml` per brand (colours, fonts, tone, music, defaults).
-- **A question-first intake**: nothing gets built until the brief is complete.
-- **An approval gate**: `render` refuses to run until you have approved the beat sheet.
-- **House rules and a lint**: a strong hook, no dead air, readable type, a CTA, on-brand tokens.
+| Choice | Ready now | Lives in |
+|---|---|---|
+| **Type**: structure, pacing, rules | story, explainer, map-video, brand-ad | `types/` |
+| **Look**: how it is drawn | flat_2d, maps, characters_3d, realistic_3d | `looks/` |
+| **Brand**: colours, fonts, voice, characters | your own, plus the made-up example Tidy Otter | `brands/` |
+| **Engine**: picked from the look | [HyperFrames](https://www.npmjs.com/package/hyperframes) for 2D, our own [3D engine](./engines/3d/README.md) | `engines/` |
+
+A new type, look or brand is one small file. The other three do not change.
 
 ## How it works
 
 ```
-idea  ->  intake  ->  PROPOSAL.md  ->  you approve  ->  scaffold  ->  build  ->  check  ->  render  ->  MP4
+idea -> story check -> script -> voice -> you approve the voice -> one test shot -> draft -> checks -> you approve -> final
 ```
 
-1. **Intake**: your idea, format, length, style, audio and call to action are recorded in `brief.yaml`. Anything you already said is not asked again.
-2. **Proposal**: a logline and a beat sheet (`time | on screen | sound`) go in `PROPOSAL.md`. You say yes, or ask for changes.
-3. **Build**: the composition (`index.html`) is written to match the approved proposal and the brand's look (`frame.md`).
-4. **Check and render**: lint, a headless-Chrome run, then the MP4.
+Nothing renders until the questions are answered, the plan is approved, and the voice you approved still matches the script. Silent videos skip the voice steps.
 
 ## Quick start
 
-**Requirements**
-
 | Need | Why |
 |---|---|
-| Node.js 22+ | the CLI and HyperFrames |
-| ffmpeg and ffprobe on `PATH` | rendering and audio |
-| Python 3 + `numpy` *(optional)* | offline music and sound effects (`reel synth`) |
-| Kokoro, MusicGen, Whisper models *(optional)* | voiceover, generated music, transcription |
-
-Works on Windows, macOS and Linux.
-
-**Install**
+| Node.js 22+ | the `reel` command and both engines |
+| ffmpeg and ffprobe on `PATH` | video and audio |
+| Python 3 with `numpy` and `soundfile` | music, effects, the blank-frame scan |
+| `kokoro-onnx` for Python *(optional)* | generated voice. You can also use your own recording |
 
 ```bash
 npm install
-node tools/reel.mjs setup     # downloads Chrome Headless Shell + HyperFrames skills
+node tools/reel.mjs setup     # downloads Chrome Headless Shell and the HyperFrames skills
 node tools/reel.mjs doctor    # shows what is installed and what is missing
 ```
 
-**Check your machine by rendering the worked example**
+**Render an example to check your machine**
 
 ```bash
-node tools/reel.mjs check  projects/twofold-labs/example-problem-solution
-node tools/reel.mjs render projects/twofold-labs/example-problem-solution --draft
+node tools/reel.mjs check  projects/tidy-otter/example-map
+node tools/reel.mjs render projects/tidy-otter/example-map --draft
 ```
 
-The MP4 appears in `projects/twofold-labs/example-problem-solution/renders/`. If `render` fails, run `doctor`: the usual cause is Chrome or ffmpeg missing.
+The MP4 appears in `projects/tidy-otter/example-map/renders/`. `example-problem-solution` is a second example, a flat brand ad. If something fails, run `doctor`: the usual cause is Chrome or ffmpeg missing.
 
-## Making your own reel
+## Make your own
 
-### Option A: with Claude Code (recommended)
+**With Claude Code (recommended):** open this folder and describe the video, for example *"a 40-second true story about the man who sold the Eiffel Tower"*. Claude reads [CLAUDE.md](./CLAUDE.md) and runs every step with you.
 
-Open this folder in [Claude Code](https://claude.com/claude-code) and describe the reel, for example *"a 12-second reel for my brand explaining why fragmented tools waste time"*. Claude reads [CLAUDE.md](./CLAUDE.md), asks only what you have not said, shows the beat sheet for approval, then builds, checks and renders.
-
-### Option B: by hand
-
-Every step is a CLI command (`node tools/reel.mjs help` lists them all):
+**By hand:** `node tools/reel.mjs help` lists every command.
 
 ```bash
-node tools/reel.mjs new-brand my-brand                       # once per brand, then fill in brands/my-brand/brand.yaml
-node tools/reel.mjs new my-brand my-first-reel               # creates projects/my-brand/my-first-reel/brief.yaml
-node tools/reel.mjs answer projects/my-brand/my-first-reel idea="..." duration=12
-node tools/reel.mjs intake projects/my-brand/my-first-reel   # prints the questions still unanswered
+node tools/reel.mjs new-brand my-brand                      # once: then fill in brands/my-brand/brand.yaml
+node tools/reel.mjs cast my-brand                            # 3D looks: draws a sheet of each character in brand.yaml
+node tools/reel.mjs new my-brand my-video --type=story --look=characters_3d
+node tools/reel.mjs intake projects/my-brand/my-video       # questions still unanswered; record them with `answer`
+node tools/reel.mjs story  projects/my-brand/my-video --new # score the idea, write three openings, list sources
+# write audio/vo.yaml (playbook/voice.md), then:
+node tools/reel.mjs voice  projects/my-brand/my-video       # speaks it and checks every word
+node tools/reel.mjs voice-approve projects/my-brand/my-video
 # write PROPOSAL.md, then:
-node tools/reel.mjs answer projects/my-brand/my-first-reel approved=true
-node tools/reel.mjs scaffold projects/my-brand/my-first-reel
-# author index.html (see the example project and playbook/engagement.md), then:
-node tools/reel.mjs check  projects/my-brand/my-first-reel
-node tools/reel.mjs render projects/my-brand/my-first-reel --quality=delivery
+node tools/reel.mjs answer projects/my-brand/my-video approved=true
+node tools/reel.mjs scaffold projects/my-brand/my-video     # then build film.js (3D) or index.html (HyperFrames)
+node tools/reel.mjs score  projects/my-brand/my-video       # music and effects timed to the words
+node tools/reel.mjs mix    projects/my-brand/my-video
+node tools/reel.mjs check  projects/my-brand/my-video
+node tools/reel.mjs render projects/my-brand/my-video --draft
 ```
 
-Use `--draft` for a fast preview. After editing `brief.yaml` or `brand.yaml`, run `node tools/reel.mjs sync <project>` to regenerate the derived files.
+**Your own voice:** set `recording: my-voice.wav` in `audio/vo.yaml`. Word times, captions and checks work the same way.
 
-`reel studio <project>` opens an optional live preview. It is never required to render.
+## What the checks measure
+
+| 2D | 3D | Finished file |
+|---|---|---|
+| hook, gaps, text size, text amount, safe zones, brand colours, sound | sliding feet, camera jerks, cut-off or covered faces, blocked camera, stalled shots, captions under app buttons | blank, frozen and flashing frames, length, loudness |
 
 ## Repo layout
 
 ```
 CLAUDE.md                  operating manual for Claude Code (AGENTS.md points to it)
-questions.yaml             the intake question bank
-brands/<slug>/brand.yaml   colours, fonts, copy, music, voice and defaults for one brand
-brands/_template/          copy this to start a new brand
-projects/<brand>/<name>/   one video:
-   brief.yaml, PROPOSAL.md     your answers and the approved beat sheet (you own these)
-   BRIEF.md, frame.md          generated for HyperFrames (do not edit; run `reel sync`)
-   index.html, compositions/   the video itself
-   assets/brand/               generated tokens.css, fonts, logo
-   audio/                      voiceover and sound bed
-   renders/                    output MP4s (disposable)
-playbook/                  engagement rules, styles, formats, audio and voice guides, 6 recipes
-shared/fonts/              fonts shipped with every project (all SIL OFL)
-tools/                     the `reel` CLI, the lint, and optional offline audio synth
+questions.yaml             the intake questions
+types/  looks/             what kind of video, and how it is drawn
+engines/3d/                the 3D engine: characters, places, camera, renderer
+brands/<slug>/brand.yaml   one brand: colours, fonts, voice, characters, defaults
+projects/<brand>/<name>/   one video: brief.yaml, story.yaml, PROPOSAL.md, audio/, film.js or index.html, renders/
+playbook/                  guides for voice, sound, engagement, formats, and recipes
+shared/fonts/              fonts (all SIL OFL)
+tools/                     the `reel` command, voice, sound, map borders, checks and tests
 ```
-
-Start from a recipe in [playbook/recipes/](./playbook/recipes/): belief statement, problem/solution, process steps, proof stat, services rundown, voiceover explainer.
 
 ## Formats
 
@@ -114,17 +107,20 @@ Safe zones for each are in [playbook/formats.md](./playbook/formats.md).
 
 ## Your own brands and projects
 
-`brands/<slug>/` and `projects/<brand>/<name>/` are **git-ignored** so client work is never committed by accident. Only `brands/_template/` and the Twofold Labs example are tracked. To version your own, edit `.gitignore`.
+`brands/<slug>/` and `projects/<brand>/<name>/` are **ignored by Git**, so your work is never published by accident. That also means Git does not back them up. Only `brands/_template/`, Tidy Otter and its `example-*` projects are public.
+
+## Tests
+
+```bash
+npm test        # word matching, timing, captions, sound, story rules, 3D engine and its checks (about 30 s)
+```
 
 ## Known limits
 
-- The example composition is a pattern, not a polished piece. Review its frames before copying it.
-- Voiceover, transcription and generated music need optional models (`doctor` shows what is missing). The offline synth path needs only Python 3 + numpy.
-- The tooling is built around short videos. Long-form pacing is guidance only: see [playbook/content-modes.md](./playbook/content-modes.md).
-- HyperFrames moves fast, so its version is pinned in `package.json`. Upgrade deliberately and re-run `check`.
+- Kokoro cannot whisper, laugh or cry. Phrasing, pauses and small pitch changes make it better, not human. A recording is always better.
+- 3D characters are drawings that face the camera. They cannot be filmed from behind.
+- HyperFrames moves fast, so its version is pinned. Upgrade deliberately and re-run `check`.
 
 ## Licence and credits
 
-MIT, see [LICENSE](./LICENSE). The Twofold Labs name and logo in `brands/twofold-labs/` are trademarks of Twofold Labs, included only as the worked example, and are not covered by the MIT licence.
-
-Rendering by [HyperFrames](https://www.npmjs.com/package/hyperframes). Animation by [GSAP](https://gsap.com) (check its licence before commercial use). Fonts in `shared/fonts/` are SIL Open Font License.
+MIT, see [LICENSE](./LICENSE). Tidy Otter is made up for the examples. [HyperFrames](https://www.npmjs.com/package/hyperframes) renders the 2D looks, [three.js](https://threejs.org) the 3D ones, [GSAP](https://gsap.com) animates (check its licence before commercial use), [Kokoro](https://github.com/hexgrad/kokoro) speaks. Map borders: [Natural Earth](https://www.naturalearthdata.com), public domain. Fonts: SIL Open Font License.

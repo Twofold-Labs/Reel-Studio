@@ -1,5 +1,7 @@
 # Engagement playbook: what "engaging" means here
 
+These are the rules for **short flat reels and brand ads**. Each type in `types/` sets its own pacing, length and tricks, and `reel check` uses those when a project has a type.
+
 `reel check` enforces most of this by running the composition's real GSAP timeline. Warnings are advice; fix them or justify them.
 
 1. **Hook in <= 1 s.** Motion immediately, hook text on screen by ~1 s. Never open with a logo. Make it a pain, a question, a surprising claim or a bold promise, <= 4 words per slam.

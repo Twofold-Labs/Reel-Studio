@@ -36,7 +36,7 @@ voice:
   kokoro: {voice: af_heart, speed: 1.0}
 
 defaults:
-  format: {preset: feed_4x5}
+  format: {preset: reel_9x16}
   style: {preset: precise, energy: medium}
   audio: {music: synth, sfx: yes, voiceover: none, voice: am_michael}
   storyboard: "no"

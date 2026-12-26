@@ -1,10 +1,10 @@
 # reel-studio: operating manual for Claude
 
-You produce short branded motion-graphics reels (Instagram 4:5 feed, 9:16 reel, 1:1). **HyperFrames** (HTML -> MP4, installed in `node_modules`, pinned) renders and
-supplies the authoring skills. **This repo is our layer on top of it:** folder structure, brand packs, the intake, an approval gate, house rules and an engagement lint.
+You produce many kinds of video (stories, explainers, map videos, brand ads) for many brands. Four separate choices per video: **type** (`types/`), **look** (`looks/`), **brand** (`brands/`), **engine** (picked from the look: HyperFrames for 2D and maps, `engines/3d` for characters and 3D).
+**HyperFrames** is installed in `node_modules`, pinned, and brings its own skills. The 3D engine's guide is `engines/3d/README.md`.
 
-**Ask -> record -> propose -> get approval -> scaffold -> build -> check -> render -> deliver.** Never improvise a decision the user owns (brand, idea, length, format, style,
-audio, CTA, assets). The tooling enforces it: `render` refuses to run until `brief.yaml` is complete, `PROPOSAL.md` exists and `approved: true`.
+**Ask -> record -> test the idea -> script -> voice -> user approves the voice -> propose -> user approves -> one test shot -> build -> check -> render -> deliver.** The voice comes first and the picture is timed to it. Never improvise a decision the user owns (brand, idea, length, format, style, audio, voice, CTA, assets).
+The tooling enforces it: `render` refuses until `brief.yaml` is complete, `PROPOSAL.md` exists with `approved: true`, `story.yaml` passes, and the approved voice still matches the script. **Only set `approved=true` or run `voice-approve` after the user said yes.**
 
 Run everything from the repo root: `node tools/reel.mjs help` (alias: `npm run reel -- <cmd>`).
 
@@ -19,14 +19,15 @@ Never ask the user a question that `questions.yaml` / `brief.yaml` already cover
 ## 1. Intake (mandatory for every new video)
 1. **Extract** what the user already said (brand, idea, length, format, style, audio, CTA…). Don't re-ask it.
 2. Brand unknown? Ask it first (`node tools/reel.mjs list`). New brand → §2.
-3. `node tools/reel.mjs new <brand> <name> [--recipe=<recipe>]` → creates `projects/<brand>/<name>/brief.yaml`.
+3. `node tools/reel.mjs new <brand> <name> --type=<type> --look=<look> [--recipe=<recipe>]` (`reel list` explains the types and looks) → creates `projects/<brand>/<name>/brief.yaml`.
 4. Record only what the user **actually said**: `node tools/reel.mjs answer projects/<brand>/<name> idea="…" duration=12 …` (ids are in `questions.yaml`; quote values).
 5. `node tools/reel.mjs intake projects/<brand>/<name>` → JSON of **pending** questions with options and brand defaults.
 6. **Ask them.** Use the interactive question tool if you have one (`ask_user_input_v0` in claude.ai, `AskUserQuestion` in Claude Code); else a short numbered list. ≤ 4 questions per round, ≤ 3 rounds,
    show each option's label + note, mark the recommended one, free text only for idea/CTA/custom. Order: idea → format & length → style & energy → audio → CTA & assets → storyboard.
 7. Record each answer with `answer`; repeat `intake` until `pending` is empty.
 8. "Use defaults / you decide" → `intake --use-defaults` (fills non-core answers from `brand.yaml: defaults` or the recommended option). **Brand and idea are never defaulted.** Tell the user which defaults you applied.
-9. If `audio.voiceover=kokoro` and `audio.script=draft`: write the lines (hook ≤ 7 words, ≤ 14 words/line), show them, get a yes.
+9. **Test the idea:** `reel story <project> --new`, fill in `story.yaml` (honest scores, three openings, the payoff line, a source per fact, what is on screen per beat), then `reel story <project>`. Weak idea? Change it before writing a script.
+10. **Narrated video:** write `audio/vo.yaml` (§6), run `reel voice`, send the audio to the user, and lock it with `reel voice-approve` after their yes.
 
 ## 2. Brand: reuse or create
 - Exists → read `brands/<slug>/brand.yaml` and **reuse it; don't re-research.**
@@ -45,20 +46,30 @@ Start from `playbook/recipes/<recipe>.md`. Ask "Approve, or change anything?". O
 `node tools/reel.mjs scaffold projects/<brand>/<name>` creates the HyperFrames project (canvas incl. 4:5, vendored GSAP, `assets/brand/` tokens + fonts + logo, **`BRIEF.md`**, **`frame.md`**).
 Then author the composition by following the HyperFrames skills (`/hyperframes` → the workflow named in `BRIEF.md`, `/hyperframes-core`, `/hyperframes-animation`…), **building exactly to PROPOSAL.md** and obeying `frame.md` + `playbook/engagement.md`.
 Use the tested GSAP patterns in `playbook/engagement.md` (slam, camera path, loop-safe fade). After changing the brief or brand: `node tools/reel.mjs sync <project>`.
-Worked example to copy from: `projects/twofold-labs/example-problem-solution/`.
+Worked examples: `projects/tidy-otter/example-map/` (map video) and `projects/tidy-otter/example-problem-solution/` (brand ad).
+**3D looks:** scaffold creates `film.js` + `film.yaml`; follow `engines/3d/README.md`, not the HyperFrames skills. Build the hardest shot first and look at it (`reel stills`) before the rest. Reuse characters from `brand.yaml: characters`; draw new ones as data.
 
 ## 6. Audio → `playbook/audio.md`, `playbook/voice.md`
 **Every voiceover must sound human: phrase-by-phrase lines with designed pauses and per-line pace (`pause`/`speed` in `audio/vo.yaml`), never one continuous read** (`playbook/voice.md`; applies to all brands). Pick the voice per brand.yaml (some brands set a different voice per video type).
+Each line may also set `tone` (normal excited punch curious hushed serious deadpan worried), `breaths` and `ipa`. `reel voice` fails when a spoken word differs from the script: try fixes with `reel voice-try`. A recording works too (`recording: file.wav`).
+3D films: `audio/score.yaml` → `reel score` (music moods and effects placed on spoken words) → `reel mix`.
 Kokoro voiceover: `audio/vo.yaml` → `node tools/reel.mjs voice <project>` (real durations + word timestamps) → time scenes and captions from `audio/vo.json`. Music/SFX: HyperFrames `/media-use`, or offline `reel synth` with `audio/cues.json`. Cue every key visual beat. If a model/tool isn't installed, say so, use the offline path for drafts, and tell the user what to install. Never clone a real person's voice without confirmed consent.
 
 ## 7. Verify (all before the final render)
 - `node tools/reel.mjs check <project>` → fix every ERROR/BLOCK; address or justify warnings. It runs `hyperframes lint` **and** our engagement lint on the composition's real GSAP timeline (hook, dead air, density, type size, CTA, audio, captions, brand tokens, seek-safety, canvas = brief).
 - `node tools/reel.mjs validate <project>` (headless Chrome: catches runtime errors) and review frames with HyperFrames' snapshot/inspect tools (`/hyperframes-cli`); **look at them** at the hook, mid, payoff and CTA.
-- Voiceover: re-run `voice` after any script edit and re-time.
+- 3D: `reel check` measures feet, camera, faces and captions. **Look at stills of every shot too**: a check cannot see an ugly or empty picture.
+- Voiceover: re-run `voice` after any script edit and ask for approval again.
+- After rendering: `reel scan <mp4>` and `reel sheet <mp4>`.
 
 ## 8. Render and deliver
 `node tools/reel.mjs render <project>` (`--draft` for a fast preview, `--quality=delivery` for the final) → `projects/<brand>/<name>/renders/<name>.mp4`. Report: file path, what happens when (3 lines), audio sources used, anything placeholder, and 1-2 concrete variations to offer.
 The Studio (`reel studio`) is **optional** and not needed to render; it starts a long-lived server, so stop it when done.
+
+## 9. Learn
+`reel log <project> tokens=… minutes=… verdict="…"`, later `views7=… lesson="…"` (at most three lessons). Read `reel results` before proposing new ideas.
+
+**Shared tools:** when a second project needs a helper, move it into `tools/` with a test in `tools/test/`. Never copy a script between projects.
 
 ## Brand vs Content Mode
 

@@ -1,0 +1,54 @@
+# Example brand. Tidy Otter is MADE UP: it exists only to show what a filled-in brand pack looks like.
+name: Tidy Otter
+slug: tidy-otter
+website: https://example.com
+url: example.com
+handle: "@tidyotter"
+tagline: One calm place for busy teams
+descriptor: "TASKS  ·  NOTES  ·  FILES"
+positioning: A made-up app that keeps a small team's tasks, notes and files in one place.
+
+colors:
+  bg: "#0f2430"        # deep river
+  surface: "#1f4657"   # rounded blocks
+  accent: "#ffb347"    # the one colour that comes alive
+  text: "#f3f7f4"
+  muted: "#93b0b8"
+
+fonts:                 # files shipped with every project (HyperFrames only uses fonts that ship as files)
+  heading: shared/fonts/Poppins-Bold.ttf
+  body: shared/fonts/Poppins-Light.ttf
+logo: assets/logo.svg
+assets: []             # [{url: "...", save_as: assets/logo.png}]  then: reel fetch-assets <slug>
+
+style:
+  dot_grid: true
+  motion: "friendly and unhurried; things float in and settle like they are on water"
+  visual_language: "rounded blocks, soft ripples, one amber path that links scattered things together"
+
+# A character sheet is just data. The 3D engine reads it: engines/3d/README.md
+characters:
+  otto:
+    body: {coat: "#ffb347", coat2: "#e08a2b", trim: "#fff3dc", pants: "#1f4657", skin: "#c98d5e", mitt: "#8a5a34"}
+    hair: {style: tuft, color: "#5b3a26"}
+    hat: none
+
+messages:
+  beliefs:
+    - A tidy team is a calm team.
+    - If you have to search for it, it is already lost.
+  process: [Gather, Sort, Share]
+
+music:
+  style: "warm, light electronic with soft plucks, no vocals"
+  bpm: 92
+voice:
+  tone: "warm, plain-spoken, a little playful"
+  kokoro: {voice: af_heart, speed: 1.0}
+
+defaults:              # used by `intake --use-defaults` and shown as the recommended answer
+  format: {preset: reel_9x16}
+  style: {preset: playful, energy: medium}
+  audio: {music: synth, sfx: yes, voiceover: none, voice: af_heart}
+  storyboard: "no"
+  cta: "{url}"

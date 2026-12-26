@@ -23,6 +23,10 @@ lines:
   - {text: "So, pack heavy things small,", speed: 0.96, pause: none}                         # comma: flows into the next line
   - {text: "and save the big boxes for bedding."}
 ```
+Each line can also carry a **tone**: `normal excited punch curious hushed serious deadpan worried`. It shifts pitch, pace and level a little and keeps the voice's own character. Change tone when the thought changes, not on every line.
+Fix a word with `ipa: {Schabowski: "ʃabˈɔfski"}`; hear options with `reel voice-try <project> <line> "old=>new"`. When a correct word is only spelled differently by the transcriber, add it to `heard: {gunter: gunter, "1130": "eleven thirty"}`.
+Blend two voices with `voice: "am_michael:0.65+am_puck:0.35"`. Let the user choose blind between versions: copy `vo.yaml` to `test-a.vo.yaml`, run `reel voice <project> --prefix=test-a`.
+
 | `pause` | seconds | use |
 |---|---|---|
 | `none` | 0.08 | a comma that continues the sentence across two lines |

@@ -1,0 +1,15 @@
+name: Map video
+for: Borders, journeys, distances, places. The map is the main character.
+length: {min: 12, ideal: 45, max: 70}
+engine_looks: [maps, realistic_3d]
+needs: {story: true, voice: false, captions: false, sources: true}   # voice is optional: a silent map video uses the beat list
+pacing: {first_move: 0.4, hook_by: 1.0, beat_gap: 2.4, change_every: 9, words_per_minute: [140, 185], max_text: 70, min_headline: 56}
+structure:
+  - {beat: Odd shape, share: 0.1, job: "Open on the strange line, dot or route, already moving."}
+  - {beat: Where, share: 0.15, job: "Pull back so everyone knows where they are."}
+  - {beat: Cause, share: 0.4, job: "Why it is like that, one step per camera move."}
+  - {beat: Consequence, share: 0.2, job: "What it means for people or travel today."}
+  - {beat: Return, share: 0.15, job: "Back to the first view, which now makes sense."}
+tricks: [open question, scale change, line that draws itself, overlay compare]
+rules: ["Name the source of every border and distance.", "Disputed borders are shown as disputed.", "Keep labels clear of each other at every zoom."]
+recipes: []

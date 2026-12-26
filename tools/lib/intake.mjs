@@ -3,6 +3,11 @@ import path from "node:path";
 import YAML from "yaml";
 import { ROOT, readYaml, exists, getPath, setPath } from "./util.mjs";
 import { Brand, listBrands } from "./brand.mjs";
+import { storyProblems, loadType } from "./story.mjs";
+import { voiceProblem, loadSpec } from "./voice.mjs";
+
+/** Narration of any kind: generated or the user's own recording. */
+export const hasVoice = (brief) => ["kokoro", "recorded"].includes(getPath(brief, "audio.voiceover"));
 
 export const questions = () => readYaml(path.join(ROOT, "questions.yaml")).questions;
 const briefFile = (dir) => path.join(dir, "brief.yaml");
@@ -92,11 +97,19 @@ export function answer(dir, pairs) {
 export function gate(dir, { requireApproval = true } = {}) {
   const brief = loadBrief(dir);
   if (!Object.keys(brief).length) return [`No brief.yaml in ${dir}. Run: node tools/reel.mjs intake <project>`];
-  const probs = [], todo = pending(structuredClone(brief));
+  const probs = [], todo = pending(structuredClone(brief)), strict = Number(brief.rules) >= 2;
   if (todo.length) probs.push("Brief incomplete, unanswered: " + todo.map((q) => q.id).join(", "));
   if (requireApproval) {
     if (!exists(path.join(dir, "PROPOSAL.md"))) probs.push("No PROPOSAL.md (the beat sheet shown to the user) in the project.");
     if (!brief.approved) probs.push("Proposal not approved by the user yet (node tools/reel.mjs answer <project> approved=true).");
+  }
+  // projects made with rules: 2 plan the story, then lock the voice, before any picture work
+  if (strict && brief.type) {
+    const t = loadType(brief.type);
+    if (t.needs.voice && !hasVoice(brief)) probs.push(`A ${t.name.toLowerCase()} needs narration (audio.voiceover: kokoro or recorded).`);
+    let script = null; if (hasVoice(brief)) try { script = loadSpec(dir).spec.lines.map((l) => l.text); } catch (e) { probs.push(e.message.split("\n")[0]); }
+    probs.push(...storyProblems(dir, script));
+    if (script) { const v = voiceProblem(dir); if (v) probs.push(v); }
   }
   return probs;
 }

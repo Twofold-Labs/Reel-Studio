@@ -13,6 +13,8 @@ Our intake writes `BRIEF.md` in HyperFrames' own format, so its router (`/hyperf
 Override by recording `workflow=<slug>` in brief.yaml (`reel answer <project> workflow=general-video`), then `reel sync`.
 `storyboard: yes` in BRIEF.md (from the intake question) makes HyperFrames sketch frames for review before building; our PROPOSAL.md approval always happens first.
 
+The table is for flat looks and maps. **3D looks do not use HyperFrames**: `reel scaffold` creates `film.js` and `film.yaml`, and `engines/3d/README.md` is the guide.
+
 ## Precedence
 1. The user's current message. 2. **Our intake, brief.yaml and the approved PROPOSAL.md** (they decide *what*). 3. `frame.md` (the look). 4. HyperFrames skills (they decide *how to author it*). If a HyperFrames skill wants to re-interview the user, point it at `BRIEF.md`.
 

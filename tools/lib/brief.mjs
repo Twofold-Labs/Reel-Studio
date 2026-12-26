@@ -4,12 +4,13 @@ import YAML from "yaml";
 import { exists, getPath } from "./util.mjs";
 import { Brand, buildFrame, ENERGY, STYLE_PRESETS } from "./brand.mjs";
 import { FORMATS, aspect } from "./formats.mjs";
-import { loadBrief } from "./intake.mjs";
+import { loadBrief, hasVoice } from "./intake.mjs";
+import { loadType, loadLook } from "./story.mjs";
 
 /** Pick the HyperFrames workflow that will execute the build. An explicit `workflow` in brief.yaml always wins. */
 export function workflowFor(brief) {
   if (brief.workflow) return brief.workflow;
-  const dur = Number(brief.duration ?? 10), vo = getPath(brief, "audio.voiceover") === "kokoro";
+  const dur = Number(brief.duration ?? 10), vo = hasVoice(brief);
   if (brief.source?.url && brief.objective === "promote") return "product-launch-video";
   if (vo) return brief.objective === "educate" ? "faceless-explainer" : "general-video";
   return dur <= 10 ? "motion-graphics" : "general-video";
@@ -25,7 +26,7 @@ const MUSIC_TEXT = {
 
 export function buildBriefMd(brand, brief, projectRel = ".") {
   const fk = getPath(brief, "format.preset", "feed_4x5");
-  const vo = getPath(brief, "audio.voiceover") === "kokoro";
+  const vo = hasVoice(brief);
   const cta = brand.fmt(brief.cta ?? "{url}");
   const fm = {
     workflow: workflowFor(brief),
@@ -58,6 +59,11 @@ export function buildBriefMd(brand, brief, projectRel = ".") {
     cta === "none" ? "No call to action." : `Call to action: "${cta}", on screen for the last 2-3 seconds.`,
     `Brand motion personality: ${String(brand.get("style", "motion") ?? "(none given)").replace(/\.$/, "")}.`,
   ];
+  if (brief.type) { // the type and the look carry their own rules, so nothing here is written for one kind of video
+    const t = loadType(brief.type), k = brief.look ? loadLook(brief.look) : null;
+    custom.push(`Type **${t.name}**: ${t.structure.map((b) => `${b.beat} (${Math.round(b.share * 100)}%)`).join(" -> ")}. ${(t.rules ?? []).join(" ")}`);
+    if (k) custom.push(`Look **${k.name}**: ${k.rules.join(" ")}`);
+  }
   const notes = [
     `Brand: ${brand.name} (${brand.get("website") ?? ""}). Positioning: ${brand.get("positioning") ?? ""}`,
     `**The intake is COMPLETE and confirmed by the user. Ask no brief questions.** Beat sheet approved by the user: see PROPOSAL.md (build to it).`,

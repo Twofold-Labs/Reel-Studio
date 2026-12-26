@@ -6,7 +6,7 @@
 #   options[].value is stored; label/note are shown. free: true -> the user may type their own answer.
 questions:
   - id: brand
-    q: "Which brand is this reel for?"
+    q: "Which brand is this video for?"
     core: true
     free: true
     options_from: brands          # existing brands + "New brand (send me its website)"
@@ -16,8 +16,29 @@ questions:
     core: true
     free: true
 
+  # type and look are asked for projects made with `rules: 2` (every project `reel new` creates)
+  - id: type
+    q: "What kind of video is it?"
+    core: true
+    when: {rules: 2}
+    options:                      # one file each in types/
+      - {value: story,     label: "Story", note: "A true or made-up story with a person who wants something"}
+      - {value: explainer, label: "Explainer", note: "One idea made clear: science, how things work, how-to"}
+      - {value: map-video, label: "Map video", note: "Borders, journeys, distances, places"}
+      - {value: brand-ad,  label: "Brand ad", note: "A product, service, offer or company message"}
+
+  - id: look
+    q: "What should it look like?"
+    core: true
+    when: {rules: 2}
+    options:                      # one file each in looks/
+      - {value: flat_2d,       label: "Flat 2D", note: "Text, icons, charts, diagrams"}
+      - {value: characters_3d, label: "Drawn characters in a 3D world", note: "Stories and mascots"}
+      - {value: realistic_3d,  label: "Realistic 3D", note: "Space, machines, products"}
+      - {value: maps,          label: "Maps"}
+
   - id: objective
-    q: "What should this reel achieve?"
+    q: "What should this video achieve?"
     options:
       - {value: awareness, label: "Brand intro / awareness", note: "Who we are, memorably"}
       - {value: educate,   label: "Educate", note: "Explain one idea or belief"}
@@ -38,8 +59,8 @@ questions:
   - id: format.preset
     q: "Which format?"
     options:
-      - {value: feed_4x5,   label: "Feed 4:5 (1080×1350)", note: "Best for the profile grid and feed", recommended: true}
-      - {value: reel_9x16,  label: "Reel / Story 9:16 (1080×1920)", note: "Full-screen vertical; the UI covers the top and bottom, so content stays in the safe zone"}
+      - {value: feed_4x5,   label: "Feed 4:5 (1080×1350)", note: "Best for the profile grid and feed"}
+      - {value: reel_9x16,  label: "Reel / Story 9:16 (1080×1920)", note: "Full-screen vertical; the UI covers the top and bottom, so content stays in the safe zone", recommended: true}
       - {value: square_1x1, label: "Square 1:1 (1080×1080)"}
       - {value: wide_16x9,  label: "YouTube long-form 16:9 (1920×1080)", note: "Long-form only: set content_mode=long (chapters, subtitles, mode-aware lint)"}
 
@@ -58,6 +79,7 @@ questions:
       - {value: 12, label: "12 s", note: "Setup + payoff"}
       - {value: 20, label: "20 s", note: "A small story, usually with a voiceover"}
       - {value: 30, label: "30 s", note: "Explainer; needs a strong hook and voiceover/captions"}
+      - {value: 45, label: "45 s", note: "Story or explainer with narration from start to finish"}
 
   - id: style.preset
     q: "Which visual style?"
@@ -105,6 +127,12 @@ questions:
     options:
       - {value: none,   label: "No voiceover", note: "On-screen text carries the message (most reels)", recommended: true}
       - {value: kokoro, label: "Kokoro voiceover", note: "Adds captions timed to the real speech"}
+      - {value: recorded, label: "My own recording", note: "The most human option, and free: one take of the whole script, any audio file"}
+
+  - id: audio.recording
+    q: "Where is your recording? (a file inside the project folder)"
+    when: {audio.voiceover: recorded}
+    free: true
 
   - id: audio.voice
     q: "Which Kokoro voice?"
@@ -122,14 +150,14 @@ questions:
 
   - id: audio.script
     q: "Voiceover script?"
-    when: {audio.voiceover: kokoro}
+    when: {audio.voiceover: [kokoro, recorded]}
     options:
       - {value: draft,    label: "Draft it for me", note: "I write it from your idea and show it for approval", recommended: true}
       - {value: provided, label: "I'll provide it", note: "Paste the exact lines"}
 
   - id: captions
     q: "Burned-in captions? (Most viewers watch muted.)"
-    when: {audio.voiceover: kokoro}
+    when: {audio.voiceover: [kokoro, recorded]}
     options:
       - {value: "yes", label: "Yes, timed to the speech", recommended: true}
       - {value: "no",  label: "No"}

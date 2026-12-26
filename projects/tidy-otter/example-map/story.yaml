@@ -1,0 +1,18 @@
+idea: "Lesotho is a whole country inside another country"
+scores: {familiar: 3, surprise: 4, visible: 5, payoff: 4}
+openings:
+  - "THIS IS NOT A LAKE."
+  - "A country with one neighbour."
+  - "Find the hole in South Africa."
+opening: 1
+payoff: "A WHOLE COUNTRY INSIDE ANOTHER."
+claims:
+  - {say: "Lesotho is surrounded by South Africa", source: "https://en.wikipedia.org/wiki/Lesotho"}
+  - {say: "Three countries are like this: Lesotho, San Marino, Vatican City", source: "https://en.wikipedia.org/wiki/Landlocked_country"}
+  - {say: "Borders", source: "https://www.naturalearthdata.com"}
+beats:
+  - {at: 0, to: 2.4, beat: Odd shape, show: "One amber shape, already drawing itself, like a lake on a map", trick: "open question: then what is it?"}
+  - {at: 2.4, to: 4.6, beat: Where, show: "Camera pulls back: South Africa appears around it", trick: "scale change"}
+  - {at: 4.6, to: 7.4, beat: Cause, show: "Four lines run out from Lesotho; every one ends in South Africa", trick: "line that draws itself"}
+  - {at: 7.4, to: 9.6, beat: Consequence, show: "Only 3 countries are like this", trick: "number"}
+  - {at: 9.6, to: 12, beat: Return, show: "Back to the first shape, now with its name", trick: "callback"}

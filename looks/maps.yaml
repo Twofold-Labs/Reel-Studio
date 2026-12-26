@@ -1,0 +1,4 @@
+name: Maps
+engine: hyperframes
+for: Borders, routes, distances, places
+rules: ["Use real public-domain boundary data and name it.", "Labels stay level and readable at every zoom.", "The camera explains: every move answers a question."]

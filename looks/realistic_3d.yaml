@@ -1,0 +1,4 @@
+name: Realistic 3D
+engine: 3d
+for: Space, machines, products, how things work
+rules: ["Real scale and real light direction.", "Textures need a source that allows reuse.", "Slow camera, one subject.", "Small text labels only where they help."]

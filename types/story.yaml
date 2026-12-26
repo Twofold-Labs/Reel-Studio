@@ -1,0 +1,15 @@
+name: Story
+for: A true or made-up story with a person who wants something. Entertaining, serious or both.
+length: {min: 20, ideal: 45, max: 75}
+engine_looks: [characters_3d, flat_2d]
+needs: {story: true, voice: true, captions: true, sources: true}
+pacing: {first_move: 0.3, hook_by: 0.8, beat_gap: 1.6, change_every: 4.5, words_per_minute: [150, 205], max_text: 60, min_headline: 56}
+structure:            # share of the running time
+  - {beat: Opening, share: 0.07, job: "Show the strangest true moment first. No greeting, no logo."}
+  - {beat: Setup, share: 0.15, job: "Who, where, what they want. One sentence each."}
+  - {beat: Trouble, share: 0.3, job: "It goes wrong, then worse. Each beat ends on an open question."}
+  - {beat: Turn, share: 0.28, job: "The unexpected answer. The biggest visual change sits here."}
+  - {beat: Payoff, share: 0.13, job: "Answer the opening. Then one line of perspective."}
+  - {beat: Button, share: 0.07, job: "A last small joke or image that leads back to the first frame."}
+tricks: [open question, visible reaction, sudden quiet, scale change, callback]
+recipes: [true-story, comedy-plans]
