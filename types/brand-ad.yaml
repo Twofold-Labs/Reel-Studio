@@ -1,0 +1,15 @@
+name: Brand ad
+for: A product, service, offer or company message.
+length: {min: 6, ideal: 15, max: 40}
+engine_looks: [flat_2d, realistic_3d, characters_3d]
+needs: {story: false, voice: false, captions: false, sources: false, cta: true}
+usual: {style: {preset: bold, energy: medium}, cta: "{url}"}   # used when the brand has no setting of its own
+pacing: {first_move: 0.3, hook_by: 0.9, beat_gap: 1.8, change_every: 5, max_text: 100, min_headline: 56}
+structure:
+  - {beat: Pain, share: 0.28, job: "The customer's problem in their words."}
+  - {beat: Fix, share: 0.38, job: "The product doing its job, on screen."}
+  - {beat: Proof, share: 0.1, job: "Only facts the brand can back up. Skip it if there are none."}
+  - {beat: Action, share: 0.24, job: "One thing to do next, held long enough to read."}
+tricks: [slam cut, before and after, satisfying fit]
+rules: ["Never invent results, reviews, clients or numbers."]
+recipes: [problem-solution, services-rundown, proof-stat, belief-statement, process-steps]

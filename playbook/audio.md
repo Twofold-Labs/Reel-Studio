@@ -11,3 +11,16 @@
 
 Timing rule: **cue every key visual beat** (slam, pop, link-up, reveal, CTA). Derive cue times from the same constants the animation uses so they cannot drift.
 `cues.json`: `[{"at": 0.1, "sfx": "slam", "gain": 0.9}, ...]`. Add the printed `<audio>` tag inside `#root`.
+
+## Score timed to the words: `audio/score.yaml` -> `reel score` -> `reel mix`
+```yaml
+music:
+  - {mood: sneaky, from: 0, to: "3:pocket"}      # sneaky playful bright tense build triumph tender drone
+  - {mood: triumph, from: "fires -0.1", to: end}
+quiet: [["pocket", "click"]]                      # the music stops here: use it right before the payoff
+sfx:
+  - {kind: click, at: click, gain: 3}             # word, "word#2", "3:word", "line 4", "line 4 end", seconds, or any of these + 0.2
+  - {kind: riser, at: fires, end: 1, d: 1.2}      # end: 1 = finishes at that moment
+```
+Sounds: crunch pop tock ting click whoosh boom thud riser buzz zap rumble crowd cheer gasp paper shutter ring beep boing scratch trombone steps wind gate. Everything is calculated, so there are no licences.
+`reel mix` lowers music under the voice and lands at -14 LUFS. `reel meter` shows each part per second: the voice should stay about 10 dB above the rest.

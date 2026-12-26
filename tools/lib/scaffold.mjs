@@ -6,6 +6,8 @@ import { FORMATS } from "./formats.mjs";
 import { Brand, buildTokens, fontFiles } from "./brand.mjs";
 import { loadBrief } from "./intake.mjs";
 import { workflowFor, writeBriefFiles } from "./brief.mjs";
+import { engineOf } from "./story.mjs";
+import { makeChapters } from "./chapters.mjs";
 
 const PROJECT_NOTE = (rel) => `
 
@@ -54,6 +56,11 @@ export function scaffold(projectDir, { force = false } = {}) {
   if (!brief.brand || !fk || brief.duration === undefined) throw new Error("Intake must at least have brand, format.preset and duration before scaffolding.");
   const brand = new Brand(brief.brand), F = FORMATS[fk];
   const log = [];
+  if (engineOf(brief) === "3d") { // our own engine needs only a film module and its settings
+    for (const d of ["renders", "audio"]) fs.mkdirSync(path.join(projectDir, d), { recursive: true });
+    for (const [a, b] of [["template.film.js", "film.js"], ["template.film.yaml", "film.yaml"]]) { const dst = path.join(projectDir, b); if (!exists(dst)) { fs.copyFileSync(path.join(ROOT, "engines/3d", a), dst); log.push(`created ${b}`); } else log.push(`${b} already exists, kept`); }
+    writeBriefFiles(projectDir); log.push("wrote BRIEF.md and frame.md"); return log;
+  }
 
   const alreadyInit = exists(path.join(projectDir, "hyperframes.json"));
   if (!alreadyInit) {
@@ -84,11 +91,23 @@ export function scaffold(projectDir, { force = false } = {}) {
   writeBriefFiles(projectDir);
   log.push("wrote BRIEF.md and frame.md from brief.yaml + brand");
 
+  if (brief.type === "documentary") { const made = makeChapters(projectDir); log.push(made.length ? `chapters to build: ${made.map((c) => `compositions/${c}.html`).join(", ")}` : "all chapter files already exist, kept"); }
+
   for (const f of ["CLAUDE.md", "AGENTS.md"]) {
     const p = path.join(projectDir, f);
     if (exists(p) && !fs.readFileSync(p, "utf8").includes("reel-studio layer")) fs.appendFileSync(p, PROJECT_NOTE(path.relative(projectDir, ROOT)));
   }
   return log;
+}
+
+/** Rebuild anything generated that is missing (GSAP from its npm package, brand assets, BRIEF.md, frame.md). Lets a fresh clone check or
+ *  render a project straight away without us shipping copies of those files. Returns what it made. */
+export function prepare(projectDir) {
+  const made = [], brief = loadBrief(projectDir);
+  if (!brief.brand || engineOf(brief) === "3d" || !exists(path.join(projectDir, "hyperframes.json"))) return made;
+  if (!exists(path.join(projectDir, "assets", "vendor", "gsap.min.js"))) { vendorGsap(projectDir); made.push("assets/vendor/gsap.min.js"); }
+  if (!exists(path.join(projectDir, "assets", "brand", "tokens.css")) || !exists(path.join(projectDir, "BRIEF.md"))) { sync(projectDir); made.push("BRIEF.md, frame.md, assets/brand/"); }
+  return made;
 }
 
 /** Re-generate BRIEF.md, frame.md, tokens.css and brand assets after a brief or brand change. */

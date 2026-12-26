@@ -1,10 +1,10 @@
 {
   "name": "reel-studio",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Brand-driven Instagram reels: our intake, brand packs and house rules on top of HyperFrames (HTML -> MP4).",
+  "description": "Many kinds of video for any brand: voice first, 2D with HyperFrames, 3D characters with our own engine, measured checks.",
   "engines": {
     "node": ">=22"
   },
@@ -14,12 +14,14 @@
   "scripts": {
     "reel": "node tools/reel.mjs",
     "setup": "node tools/reel.mjs setup",
-    "doctor": "node tools/reel.mjs doctor"
+    "doctor": "node tools/reel.mjs doctor",
+    "test": "node tools/test/run.mjs"
   },
   "dependencies": {
     "gsap": "^3.14.2",
     "hyperframes": "0.8.111",
     "jsdom": "^26.0.0",
+    "puppeteer-core": "25.12.0",
     "three": "0.181.2",
     "yaml": "^2.8.0"
   }

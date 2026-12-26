@@ -1,0 +1,38 @@
+# OUR brief: the user's intake answers + approval. Edit via: node tools/reel.mjs answer <project> key=value ...
+# BRIEF.md (for HyperFrames) is generated from this file by `reel sync`.
+brand: tidy-otter
+rules: 2
+type: map-video
+look: maps
+idea: Lesotho is a whole country inside another country
+_decided_by:
+  idea: user
+  objective: user
+  duration: user
+  style_preset: user
+  style_energy: user
+  cta: user
+  assets_logo: user
+  storyboard: user
+  format_preset: defaults
+  audio_music: defaults
+  audio_sfx: defaults
+  audio_voiceover: defaults
+  assets_other: defaults
+objective: educate
+duration: 12
+style:
+  preset: precise
+  energy: medium
+cta: "{url}"
+assets:
+  logo: skip
+  other: none
+storyboard: no
+format:
+  preset: reel_9x16
+audio:
+  music: synth
+  sfx: yes
+  voiceover: none
+approved: true

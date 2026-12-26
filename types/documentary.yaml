@@ -1,0 +1,19 @@
+name: Documentary
+for: One big subject told in chapters. History, science, companies, places.
+length: {min: 300, ideal: 1200, max: 3600}
+engine_looks: [flat_2d, maps, characters_3d]
+needs: {story: true, voice: true, captions: true, sources: true}
+requires: {format: {preset: wide_16x9}, content_mode: long}
+usual: {style: {preset: cinematic, energy: medium}, cta: none}
+pacing: {first_move: 0.5, hook_by: 3, beat_gap: 5, change_every: 12, max_text: 220, min_headline: 56, movement: 1.5}
+structure:
+  - {beat: Cold open, share: 0.03, job: "The strangest or most costly moment, shown without explaining it. No greeting."}
+  - {beat: The question, share: 0.05, job: "What this video will answer, and what makes the answer surprising."}
+  - {beat: Before, share: 0.14, job: "The world as it was, and who wants what."}
+  - {beat: Pressure, share: 0.26, job: "Two or three causes, one chapter each. Every chapter ends on a new question."}
+  - {beat: Turn, share: 0.2, job: "The decision or event that changes everything."}
+  - {beat: Consequence, share: 0.2, job: "What it cost and who paid, shown on people, maps and numbers with sources."}
+  - {beat: Answer, share: 0.12, job: "Answer the opening question in one plain sentence, then the last image."}
+tricks: [open question, visible reaction, scale change, map that changes, before and after, callback]
+rules: ["One idea per chapter.", "Each chapter is one file, compositions/chNN.html, so it can be checked and rendered on its own.", "Every date, number and quote has a source.", "Leave the last 8 seconds quiet and clear for the end screen."]
+recipes: [documentary]

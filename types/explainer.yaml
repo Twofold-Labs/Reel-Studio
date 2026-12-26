@@ -1,0 +1,16 @@
+name: Explainer
+for: One idea made clear. Science, how things work, how-to, a belief worth explaining.
+length: {min: 15, ideal: 45, max: 90}
+engine_looks: [flat_2d, characters_3d, realistic_3d]
+needs: {story: true, voice: true, captions: true, sources: true}
+usual: {style: {preset: cinematic, energy: medium}, cta: none, audio: {voiceover: kokoro}}   # used when the brand has no setting of its own
+pacing: {first_move: 0.4, hook_by: 1.0, beat_gap: 2.2, change_every: 7, max_text: 90, min_headline: 56}
+structure:
+  - {beat: Question, share: 0.08, job: "The question a viewer already half-wonders about, with something moving."}
+  - {beat: Wrong guess, share: 0.14, job: "The answer most people give, and why it fails."}
+  - {beat: Mechanism, share: 0.42, job: "One cause at a time. Show it happening, do not list it."}
+  - {beat: Proof, share: 0.16, job: "The comparison, number or test that settles it."}
+  - {beat: Answer, share: 0.14, job: "Answer the question in one plain sentence."}
+  - {beat: Why care, share: 0.06, job: "Where the viewer will notice it next."}
+tricks: [open question, wrong guess, before and after, scale change]
+recipes: [voiceover-explainer]

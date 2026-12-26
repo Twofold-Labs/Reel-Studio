@@ -33,11 +33,9 @@ music:
   bpm: 90
 voice:
   tone: ""
-  kokoro: {voice: af_heart, speed: 1.0}
 
-defaults:
-  format: {preset: feed_4x5}
-  style: {preset: precise, energy: medium}
-  audio: {music: synth, sfx: yes, voiceover: none, voice: am_michael}
-  storyboard: "no"
-  cta: "{url}"
+# What every video of this brand starts with. Empty = the questions are asked once, on the first video, then saved here with
+#   reel brand <slug> type=story look=characters_3d audio.voice=am_fenrir ...        (all videos)
+#   reel brand <slug> --type=map-video look=maps audio.voice=af_heart ...            (only its map videos)
+# One video can still change anything: reel answer <project> key=value
+defaults: {}

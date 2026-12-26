@@ -1,12 +1,13 @@
-# Single source of truth for the intake. Claude asks every question still unanswered
-# (anything the user already said in their prompt is recorded first, never re-asked).
-#   core: true     -> never auto-defaulted; the user must answer
+# Single source of truth for the intake. Most answers are saved in the brand, so a new video usually needs only its idea.
+#   core: true     -> asked for every video
+#   brand: true    -> asked once, when the brand has no saved settings yet, then kept in brand.yaml (`reel brand <slug> key=value`)
+#   neither        -> filled in quietly. Any answer can be changed for one video: `reel answer <project> key=value`
 #   optional: true -> not required for the brief to be complete
-#   when: {id: value | [values]}  -> only asked if that earlier answer matches (id may be _brand_has_logo)
+#   when: {id: value | [values]}  -> only used if that earlier answer matches (id may be _brand_has_logo)
 #   options[].value is stored; label/note are shown. free: true -> the user may type their own answer.
 questions:
   - id: brand
-    q: "Which brand is this reel for?"
+    q: "Which brand is this video for?"
     core: true
     free: true
     options_from: brands          # existing brands + "New brand (send me its website)"
@@ -16,8 +17,31 @@ questions:
     core: true
     free: true
 
+  # for projects made by `reel new` since version 3 (older ones have no `rules`)
+  - id: type
+    q: "What kind of video is it?"
+    brand: true
+    when: {rules: [2, 3]}
+    options:                      # one file each in types/
+      - {value: story,     label: "Story", note: "A true or made-up story with a person who wants something"}
+      - {value: explainer, label: "Explainer", note: "One idea made clear: science, how things work, how-to"}
+      - {value: map-video, label: "Map video", note: "Borders, journeys, distances, places"}
+      - {value: brand-ad,  label: "Brand ad", note: "A product, service, offer or company message"}
+      - {value: documentary, label: "Documentary", note: "Long, in chapters, 16:9"}
+
+  - id: look
+    q: "What should it look like?"
+    brand: true
+    when: {rules: [2, 3]}
+    options:                      # one file each in looks/
+      - {value: flat_2d,       label: "Flat 2D", note: "Text, icons, charts, diagrams"}
+      - {value: characters_3d, label: "Drawn characters in a 3D world", note: "Stories and mascots"}
+      - {value: realistic_3d,  label: "Realistic 3D", note: "Space, machines, products"}
+      - {value: maps,          label: "Maps"}
+
   - id: objective
-    q: "What should this reel achieve?"
+    q: "What should this video achieve?"
+    optional: true
     options:
       - {value: awareness, label: "Brand intro / awareness", note: "Who we are, memorably"}
       - {value: educate,   label: "Educate", note: "Explain one idea or belief"}
@@ -37,9 +61,10 @@ questions:
 
   - id: format.preset
     q: "Which format?"
+    brand: true
     options:
-      - {value: feed_4x5,   label: "Feed 4:5 (1080×1350)", note: "Best for the profile grid and feed", recommended: true}
-      - {value: reel_9x16,  label: "Reel / Story 9:16 (1080×1920)", note: "Full-screen vertical; the UI covers the top and bottom, so content stays in the safe zone"}
+      - {value: feed_4x5,   label: "Feed 4:5 (1080×1350)", note: "Best for the profile grid and feed"}
+      - {value: reel_9x16,  label: "Reel / Story 9:16 (1080×1920)", note: "Full-screen vertical; the UI covers the top and bottom, so content stays in the safe zone", recommended: true}
       - {value: square_1x1, label: "Square 1:1 (1080×1080)"}
       - {value: wide_16x9,  label: "YouTube long-form 16:9 (1920×1080)", note: "Long-form only: set content_mode=long (chapters, subtitles, mode-aware lint)"}
 
@@ -52,23 +77,28 @@ questions:
 
   - id: duration
     q: "How long?"
+    brand: true
     free: true
     options:
-      - {value: 8,  label: "8 s", note: "One punchy idea; loops well", recommended: true}
+      - {value: 8,  label: "8 s", note: "One punchy idea; loops well"}
       - {value: 12, label: "12 s", note: "Setup + payoff"}
       - {value: 20, label: "20 s", note: "A small story, usually with a voiceover"}
       - {value: 30, label: "30 s", note: "Explainer; needs a strong hook and voiceover/captions"}
+      - {value: 45, label: "45 s", note: "Explainer or map video, narrated"}
+      - {value: 60, label: "60 s", note: "Story, narrated"}
 
   - id: style.preset
     q: "Which visual style?"
+    brand: true
     options:
-      - {value: precise,   label: "Precise", note: "Calm, mechanical, engineered: smooth eases, slow push-ins"}
+      - {value: precise,   label: "Precise", note: "Calm, mechanical, engineered: smooth eases, slow push-ins", recommended: true}
       - {value: bold,      label: "Bold", note: "Loud kinetic type, slam cuts, flashes, big camera punches"}
       - {value: playful,   label: "Playful", note: "Springy, bouncy, friendly sway"}
       - {value: cinematic, label: "Cinematic", note: "Slow dramatic drift, deep vignette, moody"}
 
   - id: style.energy
     q: "How energetic should the pacing be?"
+    brand: true
     options:
       - {value: calm,   label: "Calm", note: "A new visual beat every ~3 s"}
       - {value: medium, label: "Medium", note: "A beat every ~2 s", recommended: true}
@@ -76,9 +106,10 @@ questions:
 
   - id: audio.music
     q: "Background music?"
+    brand: true
     options:
-      - {value: media_use, label: "HyperFrames media library / generated", note: "Resolved by HyperFrames' /media-use (needs network or local music model)", recommended: true}
-      - {value: synth,     label: "Built-in offline synth", note: "Simple pad + pluck + beat; works anywhere (needs Python + numpy)"}
+      - {value: synth,     label: "Built-in music", note: "Made on this computer, timed to the words; free, no licences (needs Python + numpy)", recommended: true}
+      - {value: media_use, label: "HyperFrames media library / generated", note: "Resolved by HyperFrames' /media-use (needs network or local music model)"}
       - {value: musicgen,  label: "MusicGen (local AI)", note: "Richer; needs transformers + torch installed"}
       - {value: file,      label: "My own track", note: "Give me the file (licensed for this use)"}
       - {value: none,      label: "No music"}
@@ -96,18 +127,28 @@ questions:
 
   - id: audio.sfx
     q: "Sound effects on the key beats (hits, ticks, whooshes)?"
+    brand: true
     options:
       - {value: "yes", label: "Yes", note: "Every key visual beat gets a sound", recommended: true}
       - {value: "no",  label: "No"}
 
   - id: audio.voiceover
     q: "Voiceover? (Kokoro is free and runs locally. It does voice only, not music.)"
+    brand: true
     options:
       - {value: none,   label: "No voiceover", note: "On-screen text carries the message (most reels)", recommended: true}
       - {value: kokoro, label: "Kokoro voiceover", note: "Adds captions timed to the real speech"}
+      - {value: recorded, label: "My own recording", note: "The most human option, and free: one take of the whole script, any audio file"}
+
+  - id: audio.recording
+    q: "Where is your recording? (a file inside the project folder)"
+    when: {audio.voiceover: recorded}
+    free: true
 
   - id: audio.voice
     q: "Which Kokoro voice?"
+    brand: true
+    free: true                    # a blend works too: am_michael:0.65+am_puck:0.35
     when: {audio.voiceover: kokoro}
     options:
       - {value: am_michael,   label: "Michael (US male, calm)"}
@@ -120,28 +161,39 @@ questions:
       - {value: bf_emma,      label: "Emma (UK female)"}
       - {value: bf_isabella,  label: "Isabella (UK female)"}
 
+  - id: audio.speed
+    q: "How fast should it talk?"
+    when: {audio.voiceover: kokoro}
+    free: true
+    options:
+      - {value: 0.95, label: "Slower"}
+      - {value: 1.0,  label: "Natural", recommended: true}
+      - {value: 1.08, label: "Livelier"}
+
   - id: audio.script
     q: "Voiceover script?"
-    when: {audio.voiceover: kokoro}
+    when: {audio.voiceover: [kokoro, recorded]}
     options:
       - {value: draft,    label: "Draft it for me", note: "I write it from your idea and show it for approval", recommended: true}
       - {value: provided, label: "I'll provide it", note: "Paste the exact lines"}
 
   - id: captions
     q: "Burned-in captions? (Most viewers watch muted.)"
-    when: {audio.voiceover: kokoro}
+    brand: true
+    when: {audio.voiceover: [kokoro, recorded]}
     options:
       - {value: "yes", label: "Yes, timed to the speech", recommended: true}
       - {value: "no",  label: "No"}
 
   - id: cta
     q: "Call to action at the end?"
+    brand: true
     free: true
     options:
       - {value: "{url}", label: "Just the website"}
       - {value: "Start a project", label: "Start a project"}
       - {value: "Follow {handle}", label: "Follow the account"}
-      - {value: "none", label: "No CTA"}
+      - {value: "none", label: "No CTA", note: "Stories end at their peak", recommended: true}
 
   - id: assets.logo
     q: "This brand has no logo file yet. How should I handle the logo?"

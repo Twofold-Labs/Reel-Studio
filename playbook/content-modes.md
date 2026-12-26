@@ -17,5 +17,5 @@ Rules for future sessions:
 - Long-form support (added for UTW-LF-001): set `content_mode: long` and `format.preset: wide_16x9` in the brief. `scaffold` builds a
   1920x1080 HyperFrames project; `check` keeps canvas, hook (text by ~5 s), legibility (>= 24 px), brand and determinism checks and
   skips the short-form pacing numbers (dead air, event rate, 30 s re-hook). Long projects use sentence-level subtitles, not karaoke.
-  Brand-level long-form building blocks live in `brands/unfold-the-why/kit/longform/`.
+  Building blocks that only one brand uses live in that brand's own folder, `brands/<slug>/kit/`.
 - Brands may define `palette:` (extra colours, emitted as `--c-<name>` in `tokens.css`) and extra creative blocks. Only the keys listed at the top of the brand's `brand.yaml` are read by tooling; the rest is direction to follow.

@@ -1,0 +1,9 @@
+# Settings for this film. Everything is optional.
+# duration: 12             # only for films without narration (otherwise it follows the voice)
+captions:
+  max: 3                   # words at a time
+  chars: 15                # letters at a time
+  y: 0.7                   # height on screen, 0 top to 1 bottom
+  size: 104                # pixels on a 1080-wide video
+  hot: []                  # words shown in the highlight colour, e.g. [pen, moon]
+mix: {music: 0, sfx: 0}    # louder or quieter, in dB
