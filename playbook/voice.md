@@ -37,7 +37,8 @@ Blend two voices with `voice: "am_michael:0.65+am_puck:0.35"`. Let the user choo
 A number works too (`pause: 0.6`).
 
 **Speed (per line):** 0.92-0.96 for the line that matters (warnings, the rule, the payoff); 1.0 neutral; 1.02-1.06 for
-asides and set-up. Never vary more than about ±8% or it sounds edited. Keep the brand's base speed in `brand.yaml`.
+asides and set-up. Never vary more than about ±8% or it sounds edited. The voice and its base speed are saved in the brand (`reel brand <slug>`); one video can change them (`reel answer <project> audio.voice=... audio.speed=...`).
+There is no words-per-minute target. `reel check` only warns below 105 (drags) or above 225 (words blur). Trust your ears.
 
 **Never make a clip shorter than a full sentence of ~1.5 s.** One- or two-word clips ("tape," / "Pack it." / "Protect it.")
 sound wrong: Kokoro has no sentence context, so the intonation and articulation collapse ("Pack it." came out close to

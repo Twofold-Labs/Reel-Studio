@@ -7,6 +7,7 @@ import { Brand, ENERGY } from "./brand.mjs";
 import { loadBrief, gate, hasVoice } from "./intake.mjs";
 import { engineOf, loadType, loadLook, pacing } from "./story.mjs";
 import { check3d } from "./engine3d.mjs";
+import { hasChapters, chapterProblems } from "./chapters.mjs";
 
 const VISIBLE = ["opacity", "autoAlpha", "x", "y", "scale", "scaleX", "scaleY", "rotation", "width", "height", "visibility", "xPercent", "yPercent"];
 const APPEARS = ["opacity", "autoAlpha", "visibility"]; // only these make text (dis)appear; camera scale/x/y do not
@@ -85,6 +86,7 @@ export async function check(projectDir, { requireApproval = true } = {}) {
   const brief = loadBrief(projectDir);
   if (brief.type && brief.look && !loadType(brief.type).engine_looks.includes(brief.look)) add("warn", `The look '${loadLook(brief.look).name}' is unusual for a ${loadType(brief.type).name.toLowerCase()}. Make sure it is what the user wants.`);
   if (engineOf(brief) === "3d") { await check3d(projectDir, brief, add); return items; }
+  if (hasChapters(projectDir)) { for (const p of chapterProblems(projectDir)) add("ERROR", p); if (!exists(path.join(projectDir, "audio/mix.wav"))) add("warn", "No audio/mix.wav yet: run `reel mix`."); add("info", "Chapters: look at each one too (hyperframes check -c compositions/chNN.html, reel sheet after rendering)."); return items; }
   if (!exists(path.join(projectDir, "index.html"))) { add("ERROR", "No index.html: run `reel scaffold` first."); return items; }
 
   // 1) HyperFrames' own structural lint
@@ -116,7 +118,7 @@ export async function check(projectDir, { requireApproval = true } = {}) {
   if (L) { if (dur < L.min || dur > L.max) add("warn", `${dur.toFixed(0)} s is outside the ${L.min}-${L.max} s range for a ${brief.type}.`); }
   else if (dur < 5) add("warn", `Very short (${dur.toFixed(0)}s); under ~5 s rarely lands a message.`);
   if (!L && !LONG && dur > 30) add("warn", `Long (${dur.toFixed(0)}s); over 30 s needs a strong mid-point re-hook.`);
-  if (LONG && (dur < 180 || dur > 1200)) add("warn", `Long-form runtime ${(dur / 60).toFixed(1)} min is outside the 3-20 min long-form range.`);
+  if (!L && LONG && (dur < 180 || dur > 1200)) add("warn", `Long-form runtime ${(dur / 60).toFixed(1)} min is outside the 3-20 min long-form range.`);
 
   // hook
   if (A.firstMove > (P?.first_move ?? 0.9) + 0.05) add("warn", `Hook: nothing moves until ${A.firstMove === Infinity ? "never" : A.firstMove.toFixed(1) + "s"}; something should move within ~0.5 s.`);

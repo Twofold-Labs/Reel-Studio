@@ -14,6 +14,21 @@ export function path(t, keys) {
   return a[1].map((v, j) => mix(v, b[1][j], e));
 }
 
+/** A camera that keeps travelling: passes through every key without stopping. keys: [[time, { eye, look, fov?, focus?, roll? }], ...]. `settle` slows it at the two ends (0..1). */
+export function travel(t, keys, { settle = 0.35 } = {}) {
+  const n = keys.length, T0 = keys[0][0], T1 = keys[n - 1][0]; t = clamp(t, T0, T1); let i = 0; while (i < n - 2 && t > keys[i + 1][0]) i++;
+  const at = (k) => keys[k][1], h = keys[i + 1][0] - keys[i][0], u = (t - keys[i][0]) / h, num = (get) => {
+    const y = (k) => get(at(k)), d = (k) => (y(k + 1) - y(k)) / (keys[k + 1][0] - keys[k][0]);
+    // slope at a key: smooth, never overshooting; the ends keep part of their speed, so a joined shot is already moving
+    const m = (k) => { if (k === 0) return d(0) * (1 - settle); if (k === n - 1) return d(n - 2) * (1 - settle); const a = d(k - 1), b = d(k); if (a * b <= 0) return 0; const p = keys[k][0] - keys[k - 1][0], q = keys[k + 1][0] - keys[k][0]; return (3 * (p + q)) / ((2 * q + p) / a + (q + 2 * p) / b); };
+    const a = y(i), b = y(i + 1), u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * h * m(i) + (3 * u2 - 2 * u3) * b + (u3 - u2) * h * m(i + 1);
+  }, vec = (f) => [0, 1, 2].map((j) => num((c) => c[f][j])), o = { eye: vec('eye'), look: vec('look') };
+  for (const f of ['fov', 'focus', 'roll', 'blur']) if (keys.every((k) => typeof k[1][f] === 'number')) o[f] = num((c) => c[f]);
+  return o;
+}
+/** Camera on a circle round a point. angle 0 = in front (+z), positive = to the right. */
+export const orbit = (target, { angle = 0, dist = 5, height = 1.6, look = 1.3 } = {}) => ({ eye: [target[0] + Math.sin(angle) * dist, target[1] + height, target[2] + Math.cos(angle) * dist], look: [target[0], target[1] + look, target[2]] });
+
 export function makeStage({ w, h, fov = 38, near = 0.1, far = 400 }) {
   const r = new T.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setPixelRatio(devicePixelRatio); r.setSize(w, h);
   r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; document.body.prepend(r.domElement);
@@ -67,6 +82,12 @@ float dz(vec2 p){float z=texture2D(d,p).x*2.-1.;return 2.*nf.x*nf.y/(nf.x+nf.y-z
 void main(){float z0=dz(u),r0=coc(z0);vec3 a=texture2D(c,u).rgb;float w=1.;if(ap>.01)for(int i=1;i<40;i++){float f=float(i),q=sqrt(f/40.)*12.,an=f*2.39996;vec2 p=u+vec2(cos(an),sin(an))*q/res;float z=dz(p),r=coc(z);if(z>z0)r=min(r,r0);float k=smoothstep(q-1.5,q+1.5,r);a+=texture2D(c,p).rgb*k;w+=k;}a/=w;
 vec3 b=max(textureLod(c,u,4.).rgb-.78,0.)*.35+max(textureLod(c,u,5.5).rgb-.75,0.)*.4;a+=b*glow;float l=dot(a,vec3(.3,.59,.11));a=mix(vec3(l),a,sat);a*=mix(vec3(1.),vec3(1.06,1.,.92),warm)*tint;
 vec2 v=u-.5;a*=1.-dot(v,v)*vig;a+=flash;a*=1.-dark;a=clamp(a,0.,1.);a=mix(a*12.92,1.055*pow(max(a,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,a));a=mix(a,a*a*(3.-2.*a),.2);gl_FragColor=vec4(a,1.);}` })));
-  const draw = () => { r.setRenderTarget(rt); r.render(scene, cam); r.setRenderTarget(null); r.render(PS, PC); };
-  return { T, w, h, scene, cam, renderer: r, mat, glow, add, tex, gradient, rounded, inkBy, inkBox, light, sky, sun, many, drawing, contact, post: U, draw };
+  // two shots blended into one picture: `kind` dissolve, or whip (both slide and smear in the direction dir)
+  let J = null; const joinSet = () => { const mk = () => new T.WebGLRenderTarget(w * px, h * px), a = mk(), b = mk(), u = { a: { value: a.texture }, b: { value: b.texture }, k: { value: 0 }, whip: { value: 0 }, dir: { value: new T.Vector2(1, 0) } }, s = new T.Scene(); s.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: u, depthTest: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;uniform sampler2D a,b;uniform float k,whip;uniform vec2 dir;
+vec2 m(vec2 p){return 1.-abs(1.-mod(p,2.));}vec3 sm(sampler2D s,vec2 p,float w){vec3 c=vec3(0.);for(int i=0;i<24;i++)c+=texture2D(s,m(p+dir*w*(float(i)/23.-.5))).rgb;return c/24.;}
+void main(){if(whip<.5){gl_FragColor=vec4(mix(texture2D(a,u).rgb,texture2D(b,u).rgb,k),1.);return;}float w=.55*sin(k*3.14159);vec3 A=sm(a,u+dir*k*.9,w),B=sm(b,u-dir*(1.-k)*.9,w);gl_FragColor=vec4(mix(A,B,smoothstep(.35,.65,k)),1.);}` }))); return { a, b, u, s }; };
+  /** Draws the scene. to: undefined = the screen, 'a' or 'b' = kept for blend(). */
+  const draw = (to) => { r.setRenderTarget(rt); r.render(scene, cam); r.setRenderTarget(to ? (J ??= joinSet())[to] : null); r.render(PS, PC); r.setRenderTarget(null); };
+  const blend = (k, kind = 'dissolve', dir = [1, 0]) => { J.u.k.value = k; J.u.whip.value = kind === 'whip' ? 1 : 0; J.u.dir.value.set(...dir); r.render(J.s, PC); };
+  return { T, w, h, scene, cam, renderer: r, mat, glow, add, tex, gradient, rounded, inkBy, inkBox, light, sky, sun, many, drawing, contact, post: U, draw, blend };
 }

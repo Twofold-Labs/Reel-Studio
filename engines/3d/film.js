@@ -1,7 +1,7 @@
 // Runs one film: loads its data, builds its world once, then draws any moment t on request. Nothing here keeps state between frames.
 import { makeStage, V, clamp, lin, mix, pop, ease } from './core.js';
 import { sheet, draw as drawBody, blink, mouth } from './rig.js';
-import * as core from './core.js'; import * as rig from './rig.js'; import * as sets from './sets.js';
+import * as core from './core.js'; import * as rig from './rig.js'; import * as sets from './sets.js'; import * as shotLib from './shots.js';
 
 const data = await (await fetch('/film.json')).json(), { w, h, dur, fps, safe, style } = data, T = data.timing ?? { lines: [] };
 document.documentElement.style.cssText = `--w:${w}px;--h:${h}px;--hot:${data.style?.hot ?? '#ffd23c'}`;
@@ -10,7 +10,7 @@ const stage = makeStage({ w, h, ...(data.camera ?? {}) }), norm = (x) => String(
 const words = T.lines.flatMap((l) => l.words.map((x) => ({ ...x, line: l.id, k: norm(x.w) })));
 
 const actors = [], S = {
-  ...core, ...rig, ...stage, sets, dur, fps, words, lines: T.lines, brand: data.brand, data,
+  ...core, ...rig, ...stage, sets, shots: shotLib, dur, fps, words, lines: T.lines, brand: data.brand, data,
   /** Start time of a spoken word: at('pen'), at('pen', 1) for the second time, at('pen', 0, 3) inside line 3. */
   at(word, nth = 0, line) { const f = words.filter((x) => x.k === norm(word) && (!line || x.line === line)); if (!f[nth]) throw new Error(`the word "${word}" (number ${nth + 1}${line ? `, line ${line}` : ''}) is not in the narration`); return f[nth].s; },
   line(n) { const l = T.lines.find((x) => x.id === n); if (!l) throw new Error(`there is no line ${n}`); return l; },
@@ -67,19 +67,26 @@ S.overlay = over;
 
 const film = await (await import('/film.js')).default(S), shots = film.shots.map((s) => ({ ...s })).sort((a, b) => a.from - b.from);
 shots.forEach((s, i) => { s.to = shots[i + 1]?.from ?? dur; }); if (Math.abs(shots[0].from) > 1e-6) throw new Error('the first shot must start at 0');
+shots.forEach((s, i) => { if (i && s.join) { s.over = Math.min(s.over ?? (s.join === 'whip' ? 0.3 : 0.5), s.to - s.from); } });
 let last = null;
-window.seek = (t) => {
-  const th = t < 0 && film.thumb; t = Math.max(0, Math.round((th ? th.t ?? 0 : t) * fps) / fps); const s = th ? { from: t, to: t + 1, ...th } : shots.findLast((x) => x.from - 1e-6 <= t) ?? shots[0];
+const frame = (s, t, th, to) => {
   for (const a of actors) a.hide(); stage.scene.traverse((o) => { if (o.userData.shot) o.visible = false; }); for (const p of film.particles ?? []) p.clear(); S.big(null); over.innerHTML = '';
   Object.assign(stage.post, {}); for (const [k, v] of Object.entries({ flash: 0, dark: 0, warm: 0, ap: 0.5, sat: 1.12, vig: 0.55, glow: 1 })) stage.post[k].value = v; stage.post.tint.value.set('#ffffff');
   const c = s.draw(t, lin(s.from, s.to, t), t - s.from) ?? {}, { cam: C } = stage; // the shot returns its camera: { eye, look, roll, focus, blur, shake, fov, caption }
   C.fov = c.fov ?? data.camera?.fov ?? 38; C.updateProjectionMatrix(); C.position.set(...c.eye); C.up.set(0, 1, 0); C.lookAt(...c.look); C.rotateZ(c.roll ?? 0);
   const k = c.shake ?? 0, f = Math.round(t * fps); if (k) { C.position.x += Math.sin(f * 12.9) * k; C.position.y += Math.sin(f * 7.7) * k; C.rotateZ(Math.sin(f * 5.1) * k * 0.1); } C.updateMatrixWorld();
   if (c.focus != null) stage.post.foc.value = Array.isArray(c.focus) ? V(...c.focus).distanceTo(C.position) : c.focus; stage.post.ap.value = c.blur ?? 0.5;
-  for (const a of actors) a.paint(C); if (s.after) { s.after(t); } captions(t, c.caption === false || !!th); const cy = c.captionY ?? style?.y ?? 0.66; cap.style.top = cy * h + 'px'; stage.draw(); last = { t, s, c };
+  for (const a of actors) a.paint(C); if (s.after) { s.after(t); } captions(t, c.caption === false || !!th); const cy = c.captionY ?? style?.y ?? 0.66; cap.style.top = cy * h + 'px'; stage.draw(to); last = { t, s, c };
+};
+window.seek = (t) => {
+  const th = t < 0 && film.thumb; t = Math.max(0, Math.round((th ? th.t ?? 0 : t) * fps) / fps); const i = th ? -1 : Math.max(0, shots.findLastIndex((x) => x.from - 1e-6 <= t)), s = th ? { from: t, to: t + 1, ...th } : shots[i];
+  if (!s.join || i < 1 || t >= s.from + s.over - 1e-6) return frame(s, t, th);
+  // joined shots: the one before keeps running underneath while this one takes over
+  const k = lin(s.from, s.from + s.over, t + 0.5 / fps); frame(shots[i - 1], t, false, 'a'); frame(s, t, false, 'b'); stage.blend(s.join === 'whip' ? ease(0, 1, k) : k * k * (3 - 2 * k), s.join, s.dir);
 };
 /** Facts about the frame just drawn, used by `reel check`: where faces and captions are, where feet are, where the camera is. */
-const ray = new stage.T.Raycaster();
+const ray = new stage.T.Raycaster(), tiny = Object.assign(document.createElement('canvas'), { width: 36, height: 64 }).getContext('2d', { willReadFrequently: true }); tiny.imageSmoothingQuality = 'high';
+const small = () => { tiny.drawImage(stage.renderer.domElement, 0, 0, 36, 64); const d = tiny.getImageData(0, 0, 36, 64).data, o = []; for (let i = 0; i < d.length; i += 4) o.push(Math.round(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2])); return o; };
 window.audit = (t) => {
   window.seek(t); const C = stage.cam, P = (x, y, z) => { const v = V(x, y, z).project(C); return [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h, v.z]; }, box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const people = actors.filter((a) => a.state).map((a) => {
@@ -87,8 +94,8 @@ window.audit = (t) => {
     const feet = (s.gait?.feet ?? [{ planted: !(q.air > 0.02) }, { planted: !(q.air > 0.02) }]).map((f, i) => ({ planted: f.planted, at: a.world(s.feetNow[i][0], s.feetNow[i][1]) })); return { name: a.name, face: [c[0], c[1], r], front: c[2] < 1, feet, key: q.background !== true, air: q.air ?? 0, still: q.still === true, expr: JSON.stringify(q.expr ?? 'calm') };
   });
   // is something solid right in front of the lens? (a tree, a wall, a character the camera went through)
-  let near = 0; if (Math.round(t * 10) % 3 === 0) { ray.far = 0.9; for (const x of [-0.6, 0, 0.6]) for (const y of [-0.6, 0, 0.6]) { ray.setFromCamera({ x, y }, C); if (ray.intersectObjects(stage.scene.children.filter((o) => o.visible), true).some((k) => k.object.visible && !k.object.isInstancedMesh && k.object.material?.depthWrite !== false)) near++; } }
-  return { blocked: near / 9, t: last.t, shot: shots.indexOf(last.s), name: last.s.name ?? '', people, caption: cap.style.opacity === '1' ? box(cap.firstChild ? cap : cap) : null, captionText: cap.style.opacity === '1' ? cap.textContent : '', big: big.style.opacity === '1' ? box(big) : null, eye: C.position.toArray(), dir: C.getWorldDirection(V()).toArray(), fov: C.fov, smooth: last.c.smooth !== false, safe };
+  let near = 0; if (Math.round(t * 10) % 3 === 0 && !last.c.near) { ray.far = 0.9; for (const x of [-0.6, 0, 0.6]) for (const y of [-0.6, 0, 0.6]) { ray.setFromCamera({ x, y }, C); if (ray.intersectObjects(stage.scene.children.filter((o) => o.visible), true).some((k) => k.object.visible && !k.object.isInstancedMesh && k.object.material?.depthWrite !== false)) near++; } }
+  return { blocked: near / 9, small: small(), t: last.t, shot: shots.indexOf(last.s), name: last.s.name ?? '', people, caption: cap.style.opacity === '1' ? box(cap.firstChild ? cap : cap) : null, captionText: cap.style.opacity === '1' ? cap.textContent : '', big: big.style.opacity === '1' ? box(big) : null, eye: C.position.toArray(), dir: C.getWorldDirection(V()).toArray(), fov: C.fov, smooth: last.c.smooth !== false, safe };
 };
 window.shots = shots.map((s) => ({ from: s.from, to: s.to, name: s.name ?? '' }));
 for (const p of film.particles ?? []) p.clear(); window.seek(0); window.ready = true;

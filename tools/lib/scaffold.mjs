@@ -7,6 +7,7 @@ import { Brand, buildTokens, fontFiles } from "./brand.mjs";
 import { loadBrief } from "./intake.mjs";
 import { workflowFor, writeBriefFiles } from "./brief.mjs";
 import { engineOf } from "./story.mjs";
+import { makeChapters } from "./chapters.mjs";
 
 const PROJECT_NOTE = (rel) => `
 
@@ -89,6 +90,8 @@ export function scaffold(projectDir, { force = false } = {}) {
   for (const d of ["renders", "audio"]) fs.mkdirSync(path.join(projectDir, d), { recursive: true });
   writeBriefFiles(projectDir);
   log.push("wrote BRIEF.md and frame.md from brief.yaml + brand");
+
+  if (brief.type === "documentary") { const made = makeChapters(projectDir); log.push(made.length ? `chapters to build: ${made.map((c) => `compositions/${c}.html`).join(", ")}` : "all chapter files already exist, kept"); }
 
   for (const f of ["CLAUDE.md", "AGENTS.md"]) {
     const p = path.join(projectDir, f);

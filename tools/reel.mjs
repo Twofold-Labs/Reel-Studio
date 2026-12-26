@@ -17,19 +17,23 @@ import * as E3 from "./lib/engine3d.mjs";
 import { mix, meter } from "./lib/sound.mjs";
 import { score } from "./lib/score.mjs";
 import { cast } from "./lib/cast.mjs";
+import * as chapters from "./lib/chapters.mjs";
+import * as ideas from "./lib/ideas.mjs";
+import { nextStep } from "./lib/next.mjs";
 const { engineOf } = story;
 
 const [cmd, ...rest] = process.argv.slice(2);
-const flags = Object.fromEntries(rest.filter((a) => a.startsWith("--")).map((a) => { const [k, v] = a.slice(2).split("="); return [k, v ?? true]; }));
+const flags = Object.fromEntries(rest.filter((a) => a.startsWith("--")).map((a) => { const i = a.indexOf("="); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
 const pos = rest.filter((a) => !a.startsWith("--"));
 const die = (m) => { console.error(red(`error: ${m}`)); process.exit(1); };
 
 const HELP = `reel: many kinds of video, for any brand
 
- start     new <brand> <name> [--type=T] [--look=L] [--recipe=R]   create projects/<brand>/<name>/brief.yaml
-           intake <project> [--use-defaults]   print unanswered questions (JSON)
-           answer <project> key=value ...      record answers (approved=true only after the user OKs PROPOSAL.md)
+ start     new <brand> <name> [--type=T] [--look=L] [--idea=N] [key=value ...]   new video with the brand's saved settings; T, L and key=value change them for this one
+           intake <project>                    the settings in use, and what still has to be asked (JSON)
+           answer <project> key=value ...      change this video only (approved=true only after the user OKs PROPOSAL.md)
            status <project>                    where is this project, and what comes next?
+           ideas <brand> [--add="..." --type=T --scores=4,5,4,4 --hook="..."]   scored ideas, best first
  story     story <project> [--new]             score the idea, pick an opening, check payoff and sources (story.yaml)
  voice     voice <project> [--fresh] [--prefix=P]        speak audio/vo.yaml (or use your recording), check every word, place the pauses
            voice-try <project> <line> "find=>replace" ...  hear other pronunciations of one line
@@ -44,14 +48,16 @@ const HELP = `reel: many kinds of video, for any brand
            mix <project>                       voice + music + effects at -14 LUFS (audio/mix.wav)
            meter <project>                     loudness of each part, second by second
  finish    check <project> [--no-approval]     everything that can be measured before rendering
-           render <project> [--draft] [--force] [--from=S --to=S] [--workers=2] [--fps=30] [--quality=looks|delivery|draft]
+           chapters <project>                  long videos: when each chapter starts and how long it is
+           render <project> [--draft] [--force] [--from=S --to=S] [--ch=3,5] [--workers=2] [--fps=30] [--quality=looks|delivery|draft]
            scan <video.mp4>                    find blank, frozen or flashing frames in a finished video
            sheet <video.mp4> [--count=24]      contact sheet of a finished video
            validate <project>                  run a HyperFrames project in headless Chrome to catch errors
            studio <project>                    OPTIONAL live HyperFrames preview (Ctrl+C to stop)
  learn     log <project> key=value ...         note tokens, minutes, verdict, views7, lesson (this computer only)
            results                             what worked so far
- brands    cast <brand> [character]            a sheet per reusable character: sides, faces, poses
+ brands    brand <slug> [key=value ...] [--type=T]   show or save the settings every video of the brand starts with (or only its T videos)
+           cast <brand> [character]            a sheet per reusable character: sides, faces, poses
            new-brand <slug>   gen-asset <slug> wordmark|monogram   fetch-assets <slug>
  system    list   doctor   setup`;
 
@@ -86,14 +92,27 @@ async function main() {
     }
 
     case "new": {
-      const [brand, name] = pos; if (!brand || !name) die("usage: new <brand> <name> [--type=T] [--look=L] [--recipe=R]");
+      const [brand, name] = pos; if (!brand || !name) die("usage: new <brand> <name> [--type=T] [--look=L] [--idea=N] [--recipe=R] [key=value ...]");
       new Brand(brand);
       const dir = path.join(ROOT, "projects", brand, name); if (exists(path.join(dir, "brief.yaml"))) die("project already exists");
-      const b = { brand, rules: 2 }; // rules 2: type, look, story check and voice approval are required
+      const b = { brand, rules: 3 }; // rules 2: type, look, story check and voice approval are required. 3: a story also holds back its reason, has a doubter and stops at the peak
       if (flags.type) b.type = story.loadType(flags.type).id; if (flags.look) b.look = story.loadLook(flags.look).id; if (flags.recipe) { if (!exists(path.join(ROOT, "playbook/recipes", `${flags.recipe}.md`))) die(`no recipe '${flags.recipe}'`); b.recipe = flags.recipe; }
-      intake.saveBrief(dir, b);
-      console.log(`created ${rel(dir)}/brief.yaml\nnext: node tools/reel.mjs intake ${rel(dir)}`); return;
+      const set = pos.slice(2); if (flags.idea) { const x = ideas.takeIdea(brand, flags.idea); b.idea = x.idea; b.idea_number = x.n; if (x.notes) b.idea_notes = x.notes; if (!b.type) b.type = x.type; }
+      b._decided_by = Object.fromEntries(["type", "look", "idea"].filter((k) => b[k]).map((k) => [k, "user"])); fs.mkdirSync(path.join(dir, "audio"), { recursive: true }); intake.saveBrief(dir, b); intake.answer(dir, set, { quiet: true });
+      console.log(`created ${rel(dir)}/brief.yaml`); intake.intake(dir); return;
     }
+
+    case "ideas": {
+      const slug = pos[0]; if (!slug) die("usage: ideas <brand>"); if (flags.add) { console.log(`idea ${ideas.addIdea(slug, { ...flags, idea: flags.add })} saved`); return; }
+      const l = ideas.ideas(slug); console.log(l.length ? l.map((x) => `${String(x.n).padStart(3)}. ${x.total}/20 ${x.started ? "(started) " : ""}[${x.type}] ${x.idea}${x.hook ? `\n        "${x.hook}"` : ""}${x.notes ? " (has notes)" : ""}`).join("\n") + `\nstart one: reel new ${slug} <name> --idea=N   (check its facts first)` : "no ideas yet: reel ideas <brand> --add=..."); return;
+    }
+    case "brand": {
+      const slug = pos[0]; if (!slug) die("usage: brand <slug> [key=value ...] [--type=T]");
+      if (pos.length > 1) console.log(`saved in ${rel(intake.saveToBrand(slug, pos.slice(1), { type: flags.type }))}`);
+      const s = intake.brandSettings(slug); console.log(`${s.name}${s.ready ? "" : "  (nothing saved yet: these are only our suggestions)"}\nusual type: ${s.usual ?? "not set, so it is asked"}`);
+      for (const { type, brief: b } of s.rows) console.log(`  ${type.padEnd(12)} ${b.look}, ${getPath(b, "format.preset")}, ${b.duration} s, ${getPath(b, "style.preset")}/${getPath(b, "style.energy")}, voice: ${getPath(b, "audio.voiceover") === "none" ? "none" : `${getPath(b, "audio.voice") ?? getPath(b, "audio.voiceover")} x${getPath(b, "audio.speed") ?? 1}`}, music: ${getPath(b, "audio.music")}, captions: ${b.captions ?? "-"}, ending: ${b.cta}`); return;
+    }
+    case "chapters": { for (const c of chapters.chapters(resolveProject(pos[0]))) console.log(`ch${String(c.n).padStart(2, "0")}  ${c.a.toFixed(3)}-${c.b.toFixed(3)} s  data-duration="${+(c.b - c.a).toFixed(3)}"  "${c.first.slice(0, 60)}"`); return; }
 
     case "intake": { const dir = resolveProject(pos[0]); intake.intake(dir, { useDefaults: !!flags["use-defaults"] }); return; }
     case "answer": { const dir = resolveProject(pos[0]); intake.answer(dir, pos.slice(1)); return; }
@@ -112,7 +131,7 @@ async function main() {
       console.log(`PROPOSAL:   ${exists(path.join(dir, "PROPOSAL.md")) ? "written" : "missing"}   approved: ${brief.approved ? "yes" : "no"}`);
       console.log(`scaffolded: ${exists(path.join(dir, "hyperframes.json")) || exists(path.join(dir, "film.js")) ? "yes" : "no"}   composition: ${["index.html", "film.js"].filter((f) => exists(path.join(dir, f))).join(", ") || "-"}`);
       if (brief.type) console.log(`type/look:  ${brief.type} / ${brief.look ?? "-"} (engine: ${engineOf(brief)})`);
-      const gate = intake.gate(dir); if (gate.length) console.log("still to do:\n" + gate.map((g) => "  - " + g).join("\n"));
+      const n = nextStep(dir); console.log(`next:       ${n.step}${n.todo?.length ? "\n" + n.todo.map((x) => "  - " + x).join("\n") : ""}`);
       const rd = path.join(dir, "renders"); console.log(`renders:    ${exists(rd) ? fs.readdirSync(rd).filter((f) => !f.startsWith(".")).join(", ") || "-" : "-"}`); return;
     }
 
@@ -139,6 +158,7 @@ async function main() {
         console.log(green(`done -> ${rel(file)}`) + ` (${p.w}x${p.h}, ${p.frames} frames, ${p.seconds.toFixed(2)} s, sound: ${p.audio ?? "none"}, ${((Date.now() - t0) / 1000).toFixed(0)} s to render)`); return;
       }
       const q = flags.quality ?? (flags.draft ? "draft" : "looks");
+      if (chapters.hasChapters(dir)) { const p = chapters.renderChapters(dir, path.join(dir, out), { quality: q, workers: Number(flags.workers ?? 2), only: flags.ch ? String(flags.ch).split(",").map(Number) : undefined }); console.log(green(`done -> ${path.join(rel(dir), out)}`) + ` (${p.w}x${p.h}, ${p.frames} frames, ${p.seconds.toFixed(2)} s, sound: ${p.audio ?? "none"})`); return; }
       console.log(`rendering ${rel(dir)} -> ${out} (quality ${q}, ${flags.fps ?? 30} fps)`);
       const r = hf(["render", "-o", out, "-f", String(flags.fps ?? 30), "-q", q, ...(flags.docker ? ["--docker"] : [])], { cwd: dir, capture: false });
       if (r.code !== 0) die("hyperframes render failed. Run `node tools/reel.mjs doctor` (Chrome Headless Shell is required: `node tools/reel.mjs setup`).");

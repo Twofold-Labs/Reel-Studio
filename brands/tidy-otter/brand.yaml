@@ -46,9 +46,17 @@ voice:
   tone: "warm, plain-spoken, a little playful"
   kokoro: {voice: af_heart, speed: 1.0}
 
-defaults:              # used by `intake --use-defaults` and shown as the recommended answer
+defaults:
+  # what every video of this brand starts with. Show or change: reel brand tidy-otter
+  type: brand-ad
   format: {preset: reel_9x16}
   style: {preset: playful, energy: medium}
   audio: {music: synth, sfx: yes, voiceover: none, voice: af_heart}
   storyboard: "no"
   cta: "{url}"
+  by_type:
+    story:
+      look: characters_3d
+      audio:
+        voiceover: kokoro
+      cta: none

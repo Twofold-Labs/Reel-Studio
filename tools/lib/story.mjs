@@ -20,9 +20,9 @@ export function storyTemplate(brief) {
   const t = loadType(brief.type), dur = Number(brief.duration) || t.length.ideal; let at = 0;
   const beats = t.structure.map((b) => { const r = { at: +at.toFixed(1), to: +(at + b.share * dur).toFixed(1), beat: b.beat, job: b.job, show: "", trick: "" }; at += b.share * dur; return r; });
   return `# The idea on trial. Fill this in BEFORE writing the narration, then run: node tools/reel.mjs story <project>\n` + YAML.stringify({
-    idea: brief.idea ?? "", scores: Object.fromEntries(Object.keys(SCORES).map((k) => [k, 0])), openings: ["", "", ""], opening: 0, payoff: "", claims: [{ say: "", source: "" }], beats,
+    idea: brief.idea ?? "", scores: Object.fromEntries(Object.keys(SCORES).map((k) => [k, 0])), openings: ["", "", ""], opening: 0, payoff: "", ...(t.needs.mystery ? { reason: "", doubter: "" } : {}), claims: [{ say: "", source: "" }], beats,
   }).replace(/^scores:/m, `# 0 to 5 each, scored honestly.${Object.entries(SCORES).map(([k, q]) => `\n#   ${k}: ${q}`).join("")}\nscores:`).replace(/^openings:/m, "# three different first lines, then the number of the one you chose (1 to 3)\nopenings:")
-    .replace(/^payoff:/m, "# the line that answers the opening, exactly as narrated\npayoff:").replace(/^claims:/m, "# every fact the video states, with where it comes from (a web address, 'own work' or 'made up')\nclaims:").replace(/^beats:/m, `# what is on screen, moment by moment. Tricks that suit this type: ${(t.tricks ?? []).join(", ")}\nbeats:`);
+    .replace(/^payoff:/m, "# the line that answers the opening, exactly as narrated\npayoff:").replace(/^reason:/m, "# the narrated line that finally explains the strange opening. It must come in the second half\nreason:").replace(/^doubter:/m, "# who says it will not work, and how we see it. True stories: only what was reported. Nobody doubted? Write 'nobody: ' and what stands in the way instead\ndoubter:").replace(/^claims:/m, "# every fact the video states, with where it comes from (a web address, 'own work' or 'made up')\nclaims:").replace(/^beats:/m, `# what is on screen, moment by moment. Tricks that suit this type: ${(t.tricks ?? []).join(", ")}\nbeats:`);
 }
 const flat = (s) => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 
@@ -41,16 +41,26 @@ export function storyProblems(dir, script) {
   if (!String(s.payoff ?? "").trim()) out.push("Write the payoff line.");
   if (t.needs.sources) { const c = (s.claims ?? []).filter((x) => String(x.say).trim()); if (!c.length) out.push("List the facts the video states, each with a source."); for (const x of c) if (!/^https?:\/\/|^(made up|own work)/i.test(String(x.source ?? ""))) out.push(`No source for: "${x.say}"`); }
   const quiet = (s.beats ?? []).filter((b) => !String(b.show ?? "").trim()); if (!s.beats?.length || quiet.length) out.push(`Say what is on screen for every beat${quiet.length ? ` (missing: ${quiet.map((b) => b.beat).join(", ")})` : ""}.`);
+  const held = t.needs.mystery && Number(brief.rules) >= 3, W = (x) => flat(x).split(" ").filter(Boolean).length;
+  if (held && !String(s.reason ?? "").trim()) out.push("Write the reason: the line that explains the strange opening, held back for the second half.");
+  if (held && !String(s.doubter ?? "").trim()) out.push("Say who doubts it will work, or 'nobody: ' and what stands in the way.");
   if (!(s.beats ?? []).some((b) => /question/i.test(b.trick ?? ""))) out.push("No beat opens a question the viewer has to wait for (trick: open question).");
   if (script?.length) {
     const all = flat(script.join(" "));
     if (chosen && !flat(script.slice(0, 3).join(" ")).startsWith(flat(chosen))) out.push("The narration does not start with the chosen opening.");
     if (s.payoff && !all.includes(flat(s.payoff))) out.push("The payoff line is not in the narration.");
     else if (s.payoff && all.indexOf(flat(s.payoff)) < all.length * 0.5) out.push("The payoff comes in the first half. Hold it back.");
+    if (held) {
+      const spot = (x) => all.indexOf(flat(x)), r = String(s.reason ?? "").trim() ? spot(s.reason) : null;
+      if (r === -1) out.push("The reason line is not in the narration."); else if (r !== null && r < all.length * 0.45) out.push("The reason comes too early. Open with what happens and explain it in the second half.");
+      const tail = s.payoff && spot(s.payoff) >= 0 ? W(all.slice(spot(s.payoff) + flat(s.payoff).length)) : 0; if (tail > (t.pacing.max_tail ?? 14)) out.push(`The narration goes on for ${tail} words after the payoff. Stop within ${t.pacing.max_tail ?? 14}: end at the peak.`);
+    }
   }
   return out;
 }
 
+/** Words a minute that still sound right, for any type. Outside this the voice drags, or starts to swallow words. */
+export const SPEECH = [105, 225];
 /** The numbers the checks use: from the video's type, or null for older projects. */
 export const pacing = (brief) => (brief.type ? loadType(brief.type).pacing : null);
 

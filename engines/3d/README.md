@@ -26,9 +26,9 @@ A character is data: `S.actor(name, sheet, { size: 2.35 })`. Put sheets in `bran
 
 | Part | Options |
 |---|---|
-| `outfit` | coat, trench, suit, spacesuit, uniform, tee |
+| `outfit` | coat, trench, suit, spacesuit, uniform, tee, robe, armor (`body.metal`) |
 | `hair.style` | short, tidy, messy, long, bun, tuft, receding, bald, none |
-| `hat` | none, headband, cap, beanie, comms |
+| `hat` | none, headband, cap, beanie, comms, crown, helmet, tophat, fur (`hatColor`, `hatBand`; `plume` on a helmet) |
 | `face` | nose (round, big), beard, mustache, glasses (colours), blush, brow |
 | `body` | coat, coat2, trim, pants, skin, mitt, shoe, tie, stripe |
 | other | `girth`, `curl` |
@@ -48,8 +48,33 @@ A character is data: `S.actor(name, sheet, { size: 2.35 })`. Put sheets in `bran
 | `bubble` `scarf` `sweat` `noLegs` `front` | extras |
 | `background: true` | the checks ignore this person's face |
 
+## Camera: keep it travelling
+A still camera with cuts looks like slides. Give every shot a journey: over, past, into or away from something, with things close to the lens so the world rushes by.
+- `travel(t, [[time, { eye, look, fov, roll, focus }], ...])` passes smoothly through every key without stopping. Start keys a little before the shot and end them a little after, so joined shots are already moving. `{ settle: 0 }` keeps full speed at both ends.
+- `orbit([x, y, z], { angle, dist, height })` gives a view on a circle round a point, for use as a key.
+- `join: 'dissolve'` or `join: 'whip'` on a shot blends it with the one before (`over`: seconds, `dir: [1, 0]`: direction of a whip). Without `join` it is a cut. The earlier shot keeps running underneath, so carry the movement across: leave a room backwards, arrive backwards.
+- `near: true` in the returned camera tells the check that something is meant to come at the lens.
+- `reel check` reports **movement**. Story films want 4 or more; it names the stillest shots.
+
+## Ready-made shots: `S.shots`
+Start from these, then adjust. `example.film.js` uses every one; draw it with `node tools/test/example.mjs <folder>` and look. Each camera move is `(t, start, end, {...})` and returns the camera: `return { ...S.shots.pullBack(t, 0, 3, { at: [0, 1.4, 0], from: [0.3, 1.7, 3], far: 52 }), focus: 14 }`.
+
+| Move | Use it for |
+|---|---|
+| `fly({ through: [points], target })` | gliding through a room, along a street, low over the ground |
+| `pullBack({ at, from, far })` | showing how tiny someone is |
+| `pushIn({ at, from, close })` | arriving at one detail |
+| `rushIn(t, start, hit, end, { at, from })` | charging at something and being thrown back |
+| `around({ at, dist, turn })` | people talking or reacting, without a still camera |
+| `follow(t, a, b, gait.pos)` | someone walking |
+| `vertigo({ at })` | the moment someone understands |
+| `hole(S)` then `hole.show(camera)` | looking through a hole, a pipe, a keyhole |
+| `put(object, throwAt(since, { from, to }))` | something flies at the lens |
+| `put(object, bounce(since, { from, to }))` | something small drops and rolls |
+
 ## Places, light, camera
-`sets.landscape`, `room`, `street`, `sea`, `ship`, `clouds`, and `sets.group(S)` for your own. `S.add(group, geometry, colour, [x,y,z], outline)` adds an outlined mesh. `S.glow(colour)` for lights and screens. `S.many` for crowds and debris.
+`sets.landscape`, `room`, `street`, `sea`, `ship`, `clouds`, `controlRoom` (screens, desks, clock, windows), `switches` (a wall of controls), `space` (stars and planets), and `sets.group(S)` for your own. `S.add(group, geometry, colour, [x,y,z], outline)` adds an outlined mesh. `S.glow(colour)` for lights and screens. `S.many` for crowds and debris.
+Places a brand uses again go in `brands/<slug>/sets/<name>.js` as `export default (S) => { ... return { places, props } }`. Any film of that brand loads them with `import place from '/brand/sets/<name>.js'`.
 `S.crowd(60)` makes many different people as flat pictures: call `put` for each one every frame, then `done`. Add it to `particles` in the film's result so it clears between shots.
 A shot returns its camera: `eye, look, fov, roll, focus` (metres or a point), `blur, shake, caption: false, captionY, smooth: false` (allow a deliberate whip). `S.post` holds `flash, dark, warm, sat, vig`. `S.big(html, k)` and `S.overlay` put text or drawings on top.
 

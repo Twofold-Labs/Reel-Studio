@@ -14,13 +14,13 @@ export function findChrome() {
   walk(base); if (!out.length) throw new Error("Chrome Headless Shell not found. Run: node tools/reel.mjs setup"); return out.sort().at(-1);
 }
 
-/** Serves only this film's folder, the engine, three.js and the brand's two fonts, on this computer only. */
+/** Serves only this film's folder, the brand's sets, the engine, three.js and the brand's two fonts, on this computer only. */
 function serve(dir, film, fonts) {
   const inside = (base, p) => { const f = path.resolve(base, "." + path.posix.normalize("/" + p)); return f.startsWith(path.resolve(base)) ? f : null; };
   const s = http.createServer((q, r) => {
     const u = decodeURIComponent(q.url.split("?")[0]);
     if (u === "/film.json") { r.writeHead(200, { "content-type": "application/json" }); return r.end(JSON.stringify(film)); }
-    const f = u === "/" ? path.join(HERE, "page.html") : u === "/font-head" ? fonts.head : u === "/font-body" ? fonts.body : u.startsWith("/three/") ? inside(path.join(ROOT, "node_modules/three/build"), u.slice(7)) : u.startsWith("/engine/") ? inside(HERE, u.slice(8)) : inside(dir, u);
+    const f = u === "/" ? path.join(HERE, "page.html") : u === "/font-head" ? fonts.head : u === "/font-body" ? fonts.body : u.startsWith("/three/") ? inside(path.join(ROOT, "node_modules/three/build"), u.slice(7)) : u.startsWith("/brand/") && fonts.brand ? /^\/brand\/sets\/[\w-]+\.js$/.test(u) && inside(fonts.brand, u.slice(7)) : u.startsWith("/engine/") ? inside(HERE, u.slice(8)) : inside(dir, u);
     if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { "content-type": MIME[path.extname(f)] ?? "application/octet-stream" }); fs.createReadStream(f).pipe(r);
   });
@@ -39,7 +39,7 @@ export async function open(dir, film, fonts, work, { scale = 1, log = console.lo
     const res = await work(p); if (errs.length) throw new Error("the film has an error: " + [...new Set(errs)].slice(0, 5).join("\n  ")); return res;
   } finally { await br?.close().catch(() => {}); srv.close(); }
 }
-export const shot = async (p, t, q = 92, type = "jpeg") => { await p.evaluate((x) => window.seek(x), t); return Buffer.from(await p.screenshot({ type, ...(type === "jpeg" ? { quality: q } : {}), optimizeForSpeed: true })); };
+export const shot = async (p, t, q = 92, type = "jpeg") => { await p.evaluate((x) => window.seek(x), t); for (let i = 0; ; i++) try { return Buffer.from(await p.screenshot({ type, ...(type === "jpeg" ? { quality: q } : {}), optimizeForSpeed: true })); } catch (e) { if (i > 2 || !/capture screenshot/i.test(e.message)) throw e; await new Promise((r) => setTimeout(r, 1500)); } }; // a short memory squeeze should not end a render
 
 /** Frames f0..f1 to one silent H.264 file. */
 export async function clip(p, film, f0, f1, file, { crf = 16, W, H }) {

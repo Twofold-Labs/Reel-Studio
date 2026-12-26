@@ -9,7 +9,7 @@ import { Brand } from "./brand.mjs";
 import { FORMATS } from "./formats.mjs";
 import { files } from "./voice.mjs";
 import { captionGroups } from "./timing.mjs";
-import { loadType } from "./story.mjs";
+import { loadType, SPEECH } from "./story.mjs";
 import { join, sheet as contactSheet } from "./picture.mjs";
 import * as R from "../../engines/3d/render.mjs";
 
@@ -21,7 +21,7 @@ export function filmData(dir, brief) {
   for (const g of captions) for (const w of g.words) w.w = w.w.replace(/[,;:]$/, "").replace(/([^.…])\.$/, "$1"); // commas and full stops add nothing at this size
   let env = null; const nv = path.join(dir, "audio/narration.wav"); if (exists(nv)) { const r = spawnSync("ffmpeg", ["-v", "error", "-i", nv, "-ac", "1", "-ar", "12000", "-f", "s16le", "-"], { maxBuffer: 1 << 28 }), a = new Int16Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.length >> 1), n = 12000 / fps; env = Array.from({ length: Math.ceil(a.length / n) }, (_, i) => { let s = 0, c = 0; for (let j = Math.floor(i * n); j < Math.min(a.length, (i + 1) * n); j++) { s += a[j] * a[j]; c++; } return +(Math.sqrt(s / (c || 1)) / 32768).toFixed(4); }); }
   const film = { w: F.w, h: F.h, fps, dur: conf.duration ?? timing?.total ?? Number(brief.duration), safe: F.safe, camera: conf.camera, style: { size: (C.size ?? 104) * k, y: C.y ?? 0.7, margin: Math.max(F.safe.side, 60), hot: C.colour ?? brand.get("palette")?.caption }, timing, captions, env, brand: { colors: brand.get("colors"), palette: brand.get("palette") ?? {}, characters: brand.get("characters") ?? {}, name: brand.name } };
-  film.dur = Math.round(film.dur * fps) / fps; return { film, fonts: { head: brand.resolve(conf.captions?.font ?? brand.get("fonts", "heading")), body: brand.resolve(brand.get("fonts", "body")) }, F, conf };
+  film.dur = Math.round(film.dur * fps) / fps; return { film, fonts: { head: brand.resolve(conf.captions?.font ?? brand.get("fonts", "heading")), body: brand.resolve(brand.get("fonts", "body")), brand: path.join(ROOT, "brands", brief.brand) }, F, conf };
 }
 const run = (dir, brief, work, scale) => { const { film, fonts, F } = filmData(dir, brief); if (!exists(path.join(dir, "film.js"))) throw new Error("No film.js yet: run `reel scaffold` first."); return R.open(dir, film, fonts, (p) => work(p, film, F), { scale }); };
 
@@ -31,7 +31,7 @@ export const still = (dir, brief, t, out) => run(dir, brief, async (p) => { fs.w
 /** Renders in parts of 5 s. A part is kept if nothing it depends on changed, so a stopped render carries on where it was. */
 export async function render3d(dir, brief, out, { draft = false, workers = 2, from, to, log = console.log } = {}) {
   const { film, F } = filmData(dir, brief), n = Math.round(film.dur * film.fps), pdir = path.join(dir, "renders", "parts"); fs.mkdirSync(pdir, { recursive: true });
-  const eng = path.join(ROOT, "engines/3d"), src = [...fs.readdirSync(eng).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(eng, f)), ...fs.readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => path.join(dir, f))], key = crypto.createHash("sha256").update(JSON.stringify(film)).update(src.map((f) => fs.readFileSync(f)).join("\n")).update(String(draft)).digest("hex").slice(0, 10);
+  const eng = path.join(ROOT, "engines/3d"), bs = path.join(ROOT, "brands", brief.brand, "sets"), src = [...(exists(bs) ? fs.readdirSync(bs).filter((f) => f.endsWith(".js")).map((f) => path.join(bs, f)) : []), ...fs.readdirSync(eng).filter((f) => /\.(js|html)$/.test(f)).map((f) => path.join(eng, f)), ...fs.readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => path.join(dir, f))], key = crypto.createHash("sha256").update(JSON.stringify(film)).update(src.map((f) => fs.readFileSync(f)).join("\n")).update(String(draft)).digest("hex").slice(0, 10);
   const f0 = Math.round((from ?? 0) * film.fps), f1 = Math.min(n, Math.round((to ?? film.dur) * film.fps)), size = 5 * film.fps, todo = []; for (let a = f0; a < f1; a += size) todo.push([a, Math.min(f1, a + size)]);
   for (const f of fs.readdirSync(pdir)) if (/^p\d+-\d+-[0-9a-f]{10}\.mp4$/.test(f) && !f.includes(key)) fs.rmSync(path.join(pdir, f)); // parts of an older version of this film
   const name = ([a, b]) => path.join(pdir, `p${String(a).padStart(6, "0")}-${String(b).padStart(6, "0")}-${key}.mp4`), left = todo.filter((x) => !exists(name(x))); let k = 0; if (left.length < todo.length) log(`  ${todo.length - left.length} of ${todo.length} parts are already done`);
@@ -40,6 +40,12 @@ export async function render3d(dir, brief, out, { draft = false, workers = 2, fr
   const mix = path.join(dir, "audio/mix.wav"); return join(todo.map(name), exists(mix) && !f0 && f1 === n ? mix : null, out, f1 - f0);
 }
 
+const median = (a) => { a = [...a].sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+/** How much the picture moves between neighbouring moments of a shot (0 = frozen), for the whole film and for each shot. Cuts do not count. */
+export function movement(rows) {
+  const by = new Map(), all = []; rows.forEach((r, i) => { const p = rows[i - 1]; if (!p?.small || p.shot !== r.shot || !r.small) return; let d = 0; for (let k = 0; k < r.small.length; k++) d += Math.abs(r.small[k] - p.small[k]); d = (d / r.small.length) * (1 / 15 / (r.t - p.t)); all.push(d); if (!by.has(r.shot)) by.set(r.shot, { name: r.name, from: p.t, v: [] }); by.get(r.shot).v.push(d); });
+  return { film: median(all), shots: [...by.values()].map((s) => ({ name: s.name, from: s.from, seconds: s.v.length * 0.1, value: median(s.v) })) };
+}
 /** Measures a film every `step` seconds and reports what a viewer would notice. Pure on its input, so it can be tested on broken scenes. */
 export function judge(rows, { w, h, safe, pace = {}, fps = 30 }) {
   const out = [], add = (level, msg) => out.push({ level, msg }), seen = new Set(), once = (k, l, m) => { if (!seen.has(k)) { seen.add(k); add(l, m); } }, s = (t) => t.toFixed(1) + " s";
@@ -59,9 +65,13 @@ export function judge(rows, { w, h, safe, pace = {}, fps = 30 }) {
     if (same && r.smooth && p.smooth) { const n = rows[i + 1], v = (a, b) => Math.hypot(...a.eye.map((e, k) => e - b.eye[k])) / Math.abs(a.t - b.t), turn = (a, b) => (Math.acos(Math.min(1, a.dir.reduce((m, d, k) => m + d * b.dir[k], 0))) * 57.3) / Math.abs(a.t - b.t); if (n && n.shot === r.shot && n.t - r.t < 0.3) { const a1 = v(r, p), a2 = v(n, r), t1 = turn(r, p), t2 = turn(n, r); if (Math.abs(a2 - a1) > 14 || Math.abs(t2 - t1) > 95) once(`jerk${r.shot}`, "warn", `The camera jerks at ${s(r.t)} (shot '${r.name}'). Ease the move, or cut.`); } }
     const f = r.shot + "|" + r.people.map((a) => a.name + a.expr).join(); if (f !== lastFaces) { if (r.t - changed > (pace.change_every ?? 5)) add("warn", `Nothing changes between ${s(changed)} and ${s(r.t)}: no cut and no new expression.`); lastFaces = f; changed = r.t; }
   });
+  if (pace.movement) { const m = movement(rows), slow = m.shots.filter((x) => x.seconds >= 0.8 && x.value < pace.movement * 0.5).sort((a, b) => a.value - b.value).slice(0, 4); if (m.film < pace.movement) add("warn", `The picture is too still: movement ${m.film.toFixed(1)}, this type wants ${pace.movement} or more. Let the camera travel (travel, orbit) instead of cutting between fixed views.${slow.length ? ` Stillest: ${slow.map((x) => `'${x.name}' at ${s(x.from)} (${x.value.toFixed(1)})`).join(", ")}.` : ""}`); }
   const end = rows.at(-1)?.t ?? 0; if (end - changed > (pace.change_every ?? 5)) add("warn", `Nothing changes between ${s(changed)} and ${s(end)}: no cut and no new expression.`); return out;
 }
-export const measure = (dir, brief, step = 0.1) => run(dir, brief, async (p, film) => { const rows = [], n = Math.floor(film.dur / step); for (let i = 0; i < n; i += 40) rows.push(...(await p.evaluate((a, b, st) => { const o = []; for (let k = a; k < b; k++) o.push(window.audit(k * st)); return o; }, i, Math.min(n, i + 40), step))); return rows; }, 0.2);
+export async function measure(dir, brief, step = 0.1) { // two browsers, one half of the film each
+  const part = (h) => run(dir, brief, async (p, film) => { const rows = [], n = Math.floor(film.dur / step), a0 = h ? n >> 1 : 0, b0 = h ? n : n >> 1; for (let i = a0; i < b0; i += 40) rows.push(...(await p.evaluate((a, b, st) => { const o = []; for (let k = a; k < b; k++) o.push(window.audit(k * st)); return o; }, i, Math.min(b0, i + 40), step))); return rows; }, 0.2);
+  return (await Promise.all([part(0), part(1)])).flat();
+}
 
 export async function check3d(dir, brief, add) {
   if (!exists(path.join(dir, "film.js"))) { add("ERROR", "No film.js: run `reel scaffold`, then build the film."); return; }
@@ -70,7 +80,7 @@ export async function check3d(dir, brief, add) {
   if (/Math\.random|Date\.now|setTimeout|setInterval|performance\.now/.test(src)) add("ERROR", "film.js uses random numbers or a clock, so frames can differ between renders. Use seeded(n) and t.");
   if (/TODO/.test(src)) add("ERROR", "film.js still contains TODO.");
   if (t && (d.film.dur < t.length.min || d.film.dur > t.length.max)) add("warn", `${d.film.dur.toFixed(0)} s is outside the ${t.length.min}-${t.length.max} s range for a ${brief.type}.`);
-  const cuts = new Set(rows.map((r) => r.shot)).size; add("info", `${cuts} shots in ${d.film.dur.toFixed(1)} s, ${rows.length} moments measured.`);
-  if (d.film.timing) { const c = d.film.captions, short = c.filter((x) => x.end - x.s < 0.16); if (short.length) add("warn", `${short.length} captions show for less than 0.16 s ("${short[0].words.map((x) => x.w).join(" ")}").`); const L = d.film.timing.lines, wpm = (L.reduce((n, l) => n + l.words.length, 0) / (L.at(-1).e - L[0].s)) * 60, [a, b] = t?.pacing.words_per_minute ?? [130, 220]; if (wpm < a || wpm > b) add("warn", `The narration runs at ${wpm.toFixed(0)} words a minute (a ${brief.type ?? "video"} wants ${a}-${b}).`); }
+  const cuts = new Set(rows.map((r) => r.shot)).size; add("info", `${cuts} shots in ${d.film.dur.toFixed(1)} s, ${rows.length} moments measured, movement ${movement(rows).film.toFixed(1)}.`);
+  if (d.film.timing) { const c = d.film.captions.filter((x) => x.end < d.film.dur), short = c.filter((x) => x.end - x.s < 0.16); if (short.length) add("warn", `${short.length} captions show for less than 0.16 s ("${short[0].words.map((x) => x.w).join(" ")}").`); const L = d.film.timing.lines, wpm = (L.reduce((n, l) => n + l.words.length, 0) / (L.at(-1).e - L[0].s)) * 60, [a, b] = SPEECH; if (wpm < a || wpm > b) add("warn", `The narration ${wpm < a ? "is very slow" : "is so fast that words may blur"} (${wpm.toFixed(0)} words a minute). Listen to it again.`); }
   const mix = path.join(dir, "audio/mix.wav"); if (!exists(mix)) add("warn", "No audio/mix.wav yet: run `reel mix`.");
 }

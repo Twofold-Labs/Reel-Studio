@@ -30,7 +30,7 @@ export function loadSpec(dir, prefix) {
   spec.lines = (spec.lines ?? []).map((l, i) => ({ id: i + 1, ch: 1, ...(typeof l === "string" ? { text: l } : l) })).map((l) => ({ ...l, text: brand.fmt(l.text) }));
   if (!spec.lines.length) throw new Error("the narration has no lines");
   spec.voice ??= getPath(brief, "audio.voice") ?? brand.get("voice", "kokoro", "voice") ?? "af_heart";
-  spec.speed ??= brand.get("voice", "kokoro", "speed") ?? 1;
+  spec.speed ??= getPath(brief, "audio.speed") ?? brand.get("voice", "kokoro", "speed") ?? 1;
   spec.command ??= brand.get("voice", "command");
   return { spec, brief, brand };
 }
